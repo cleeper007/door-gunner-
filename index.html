@@ -70,6 +70,7 @@ body.touch #skip .pc,body:not(.touch) #skip .tc{display:none}
 #card.over{background:none;place-content:end center;gap:6px;padding-bottom:calc(17vh + var(--b));text-shadow:0 2px 14px rgba(0,0,0,.75),0 0 3px rgba(0,0,0,.6)}#card.over h2{font-size:clamp(34px,5.4vw,70px)}#card.over p{font-size:clamp(16px,1.9vw,21px);max-width:44ch}
 @media(max-height:560px),(max-width:560px){#card.over{padding-bottom:calc(9vh + var(--b))}#card.over p:not(.n){display:none}#card.over h2{font-size:30px}}@media(max-width:560px){#card.over{padding-bottom:calc(36vh + var(--b))}#sub{width:88vw}}
 @media(max-width:560px){.keys{font-size:16px;gap:7px 16px}.go{width:100%}.start{width:100%}#radio{top:calc(140px + var(--t));width:88vw}}
+@media(max-height:480px) and (min-width:600px){#pause>div:not(.row){display:grid;grid-template-columns:1fr 1fr;column-gap:36px;max-width:none}#pause .wide{grid-column:auto}}
 @media(max-height:480px){.keys{font-size:15px}.keys kbd{padding:4px 6px}.menu{gap:12px;padding-block:14px}.menu h2{font-size:44px}.go{min-height:50px;font-size:22px}.menu .go{width:auto}dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 22px}dd{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -105,6 +106,7 @@ body.touch #skip .pc,body:not(.touch) #skip .tc{display:none}
   <h2>Holding pattern</h2>
   <div><label for="vMusic">Music<input type="range" id="vMusic" min="0" max="100" value="70"><span id="oMusic" class="num">70</span></label>
   <label for="vSfx">Effects<input type="range" id="vSfx" min="0" max="100" value="80"><span id="oSfx" class="num">80</span></label>
+  <label for="vVoice">Voices<input type="range" id="vVoice" min="0" max="100" value="90"><span id="oVoice" class="num">90</span></label>
   <label for="vSens">Aim<input type="range" id="vSens" min="30" max="200" value="100"><span id="oSens" class="num">100</span></label>
   <div class="opt wide">Song<span class="song"><button class="line" id="pickSong">Use my own song or video</button><button class="line" id="stockSong" hidden>Game song</button><input type="file" id="songFile" accept="audio/*,video/*" hidden></span><span id="songName" role="status"></span></div>
   <div class="opt">Graphics<button class="line" id="gfx" aria-label="Graphics quality"><span id="oGfx">Auto</span></button></div></div>
