@@ -73,4 +73,6 @@
     drop() { if (this.dropped) return null; this.dropped = true; const G1 = this.gun, w = new V3(), q = new THREE.Quaternion(), s = new V3(); G1.updateWorldMatrix(true, false); G1.matrixWorld.decompose(w, q, s); this.g.remove(G1); G1.position.copy(w); G1.quaternion.copy(q); G1.scale.copy(s); return G1; }
   }
   G.models = G.models || {}; G.Man = Man;
+  // one of every look and rifle, for warming up the graphics card before the first contact
+  G.everyMan = () => LOOKS.map((_, k) => { const m = new Man(k & 1 ? 'rpg' : 'ak'); m.mesh.geometry = body(k); return m; });
 }
