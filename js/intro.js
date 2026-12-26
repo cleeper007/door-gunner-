@@ -4,7 +4,7 @@
   const { rand, clamp, lerp, smooth } = G, V3 = THREE.Vector3, PI = Math.PI, $ = id => document.getElementById(id);
   const UP = 3.3, CUT = 11, LAUNCH = 14.2, HIT = 15.9, CRASH = 19.3, JOIN = 26.3; // seconds
   const SEAT = new V3(.62, -.385, .81); // the airframe's centre in the space of the player's cabin, so both heads line up
-  const HEAD = new V3(-.62, .385, -.72);
+  const HEAD = new V3(-.62, .43, -.80);
   // the other ships: ahead, up, right of ours, then which way each one breaks
   const FORM = [{ o: [35, .5, -7] }, { o: [19, 3.5, -25], b: [-1.7, 2.4] }, { o: [27, 4, 21], b: [1.5, .8] }, { o: [66, 7, 13], b: [1.0, 1.3] }];
   const herm = (p0, v0, p1, v1, s) => { const a = s * s, b = a * s; return p0 * (2 * b - 3 * a + 1) + v0 * (b - 2 * a + s) + p1 * (3 * a - 2 * b) + v1 * (b - a); };
@@ -14,19 +14,7 @@
   const CAM = [[CUT, -31, 4.4, -16], [HIT, -26, 3.4, -12.5], [CRASH, -22, 4.2, -9.5], [20.9, -16, 5.2, .5], [22.3, -4.5, 3.0, 8.6], [23.6, 2.4, 1.15, 6.7], [24.8, 1.2, .66, 3.1], [25.6, -.1, .46, 1.05], [JOIN - .15, -.62, .41, -.30], [JOIN + .4, -.62, .39, -.1]];
 
   G.makeIntro = ({ scene, camera, heli, rig, eye, done, A, shake }) => {
-    const ships = FORM.map(() => G.models.huey()), mine = G.models.huey(), grp = new THREE.Group(); grp.add(mine, ...ships); grp.visible = false; scene.add(grp);
-    // our gunner is seen from arm's length, so he gets a real flight helmet, neck and vest over the simple baked figure
-    { const worn = G.canvas(256, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${Math.random() < .5 ? '40,38,26' : '255,250,225'},${rand(.03, .13)})`; c.beginPath(); c.ellipse(rand(w), rand(h), rand(1, 13), rand(1, 7), rand(3), 0, 7); c.fill(); } c.lineWidth = .7; for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(20,20,14,${rand(.15, .45)})`; const x = rand(w), y = rand(h); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-16, 16), y + rand(-7, 7)); c.stroke(); } }); const M = (c, r) => G.mat(new THREE.MeshStandardMaterial({ color: c, roughness: r })), oliv = M('#3b4029', .42), dark = M('#14150f', .7), cloth = M('#343824', .95), skin = M('#6e4a35', .8), tint = M('#0b0c0a', .12), g = new THREE.Group(); oliv.map = worn; const add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.rotation.set(rx, ry, rz); g.add(q); return q; }, S = new THREE.SphereGeometry(1, 40, 28);
-      add(S, oliv, 0, .015, .005, .166, .178, .192); add(new THREE.CylinderGeometry(.160, .150, .10, 40), oliv, 0, -.075, .01, 1, 1, 1.12); add(new THREE.TorusGeometry(.150, .011, 10, 48), dark, 0, -.126, .01, 1, 1.12, 1, PI / 2);
-      for (const s of [-1, 1]) { add(S, oliv, s * .148, -.045, -.01, .042, .070, .066); add(S, dark, s * .186, -.045, -.01, .008, .020, .020); }
-      add(new THREE.CylinderGeometry(.1665, .1635, .017, 24, 1, true, -.42, .84), dark, 0, -.062, .012, 1, 1, 1.14); // nape strap
-      add(new THREE.SphereGeometry(1, 40, 20, PI * 1.5 - 1.12, 2.24, 1.12, .72), tint, 0, .015, .002, .172, .184, .200); add(S, skin, 0, -.095, -.105, .080, .088, .088); add(new THREE.TorusGeometry(.075, .0045, 6, 20, 1.9), dark, -.085, -.125, -.13, 1, 1, 1, PI / 2, 0, -.5); add(S, dark, -.012, -.128, -.205, .017, .012, .012); // smoked visor, jaw, boom microphone
-      add(new THREE.CylinderGeometry(.062, .072, .16, 24), skin, 0, -.19, .02); add(new THREE.TorusGeometry(.082, .028, 12, 32), cloth, 0, -.245, .02, 1, 1, 1, PI / 2);
-      add(new THREE.CapsuleGeometry(.092, .27, 8, 24), cloth, 0, -.315, .02, 1, 1, .95, 0, 0, PI / 2); add(S, cloth, 0, -.50, .01, .225, .29, .150); add(S, dark, 0, -.46, .055, .185, .20, .118);
-      for (const s of [-1, 1]) add(new THREE.BoxGeometry(.045, .30, .012), cloth, s * .085, -.40, .150, 1, 1, 1, -.16); add(new THREE.BoxGeometry(.30, .035, .012), cloth, 0, -.55, .170);
-      // coiled intercom lead
-      class Coil extends THREE.Curve { getPoint(t, o = new V3()) { const a = t * 150; return o.set(.17 + .012 * Math.cos(a) + t * .05, -.10 - t * .34, .03 + .012 * Math.sin(a) + Math.sin(t * PI) * .07); } } add(new THREE.TubeGeometry(new Coil(), 420, .0036, 5), dark, 0, 0, 0);
-      g.position.copy(HEAD); mine.add(g); const mate = g.clone(); mate.position.z *= -1; mate.rotation.y = PI; mate.children.splice(14); mine.add(mate); }
+    const ships = FORM.map(() => G.models.huey()), mine = G.models.crewed(), grp = new THREE.Group(); grp.add(mine, ...ships); grp.visible = false; scene.add(grp);
     const rocket = G.models.rocket(); rocket.visible = false; scene.add(rocket);
     const char = m => { const c = m.clone(); c.color.set('#3a332c'); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }; let clean, burnt;
 
@@ -64,7 +52,7 @@
       start() { t = 0; live = true; told = {}; sh = 0; wreck = false; pillar = 0; document.body.classList.add('cine'); $('intro').hidden = false; $('intro').className = 'layer'; $('sub').style.opacity = 0; $('iYear').style.opacity = 0; $('skip').style.opacity = 0; black(1); clean = clean || ships[0].children[0].material; burnt = burnt || char(clean); for (const h of ships) for (const o of h.children) o.visible = true; ships[0].children[0].material = clean; ships.forEach(h => h.visible = true); mine.visible = true;
         heli.t = T0; heli.th = 0; heli.drop = heli.spin = 0; heli.C.set(-58, 0, 0); I.fly(.001); C0.copy(heli.C); P0.copy(heli.p); heli.far = 0; downP.set(-45, G.h(-45, 30), 30); fireP.set(-60, G.h(-60, 92) + 1.7, 92); t = HIT; flyMine(); hold.copy(heli.p); slot(0, hitP); t = 0; },
       fly: () => { }, // set by the game
-      step(dt) { t += dt; if (t < .7) { I.warm(dt); grp.visible = false; } else { if (camera.parent !== scene) { scene.add(camera); rig.visible = false; grp.visible = true; } flyMine(); hold.copy(heli.p); if (t < CUT) shotA(dt); else { others(); shot(dt); if (t < HIT) { slot(0, lead); place(ships[0], lead.x, lead.y, lead.z, 0, .02 * Math.sin(t), -.07); ships[0].userData.spin(t); } else if (t < CRASH) falling(dt); shotB(dt); } }
+      step(dt) { t += dt; if (t < .7) { I.warm(dt); grp.visible = false; } else { if (camera.parent !== scene) { scene.add(camera); rig.visible = false; grp.visible = true; } flyMine(); { const c = mine.userData.crew.userData, l = c.left.userData.head.rotation, r = c.right.userData.head.rotation, q = smooth(24.6, 26, t), j = Math.sin(t * 34) * .0035; r.y = -.38 + .20 * Math.sin(t * .9 + 2.2) + .06 * Math.sin(t * 2.3); r.x = -.05 + .03 * Math.sin(t * 1.4) + j; l.y = .42 * (1 - q); l.x = .02 * Math.sin(t * 1.7) + j; } hold.copy(heli.p); if (t < CUT) shotA(dt); else { others(); shot(dt); if (t < HIT) { slot(0, lead); place(ships[0], lead.x, lead.y, lead.z, 0, .02 * Math.sin(t), -.07); ships[0].userData.spin(t); } else if (t < CRASH) falling(dt); shotB(dt); } }
         // sound, words and picture cues
         if (t < UP) A.rotor(.05 + .1 * smooth(.6, UP, t), 1); $('iYear').style.opacity = (smooth(.5, 1.2, t) * (1 - smooth(2.6, 3.2, t))).toFixed(3); $('skip').style.opacity = t > 1.2 && t < JOIN - 1 ? 1 : 0; black(Math.max(1 - smooth(UP, UP + 1.3, t), smooth(JOIN - .16, JOIN - .02, t)));
         if (once('year', .5)) A.boom(150, 0, .9); if (once('talk', 11.5)) line('Lead', 'All ships, keep it tight. Two minutes out.');

@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), { rand, pick, clamp, lerp, damp, smooth } = G, V3 = THREE.Vector3, A = G.audio, PI = Math.PI;
   const touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SHAKE = calm ? .15 : 1;
   if (touch) { document.body.classList.add('touch'); $('touch').hidden = false; }
-  const FILES = 17542624; // bytes of textures and meshes, for the loading bar
+  const FILES = 19007937; // bytes of textures and meshes, for the loading bar
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('doorgunner.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('doorgunner.' + k, JSON.stringify(v)); } catch { } } };
 
   // ---------- sorties ----------
