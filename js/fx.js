@@ -26,7 +26,7 @@
       // sheets: 1 fireball, 3 shell burst, 4 ground fire (loops, 12 x 5 m), 5 napalm (46 x 23 m). Early frames are drawn close up, so each frame has its own width; the card shrinks to fit it
       vertexShader: `attribute vec4 iP,iC,iR;uniform vec3 uSun;uniform vec4 uWd[65];varying vec4 vC,vR,vF;varying vec2 vU;varying vec3 vW,vL;varying float vZ,vS,vH;void main(){vU=uv;vC=iC;vR=iR;float K=iR.z;bool fb=(K>.5&&K<1.5)||K>2.5;float c=cos(iR.x),s=sin(iR.x),sz=iP.w;
         if(fb){vec4 pk=K<1.5?vec4(1.,0.,0.,0.):K<3.5?vec4(0.,1.,0.,0.):K<4.5?vec4(0.,0.,1.,0.):vec4(0.,0.,0.,1.);bool lp=K>3.5&&K<4.5;float f=lp?mod(iR.w*64.,64.):clamp(iR.w,0.,.9999)*63.,k=floor(f);float w0=dot(uWd[int(k)],pk),w1=lp?w0:dot(uWd[int(k)+1],pk),w=max(w0,w1);sz*=w;vF=vec4(k,f-k,w/w0,w/w1);if(iR.y>.5)vU.x=1.-vU.x;}
-        vH=K>4.5?.5:K>3.5?.49:1.;vec2 q=mat2(c,s,-s,c)*((position.xy+vec2(0.,fb?.488:0.))*vec2(1.,vH))*sz;vec4 mv=viewMatrix*vec4(iP.xyz,1.);mv.xy+=q;vW=iP.xyz;vZ=-mv.z;vS=sz;
+        vH=K>4.5?.5:K>3.5?.49:1.;vec2 q=mat2(c,s,-s,c)*((position.xy+vec2(0.,fb?.488:0.))*vec2(1.,vH))*sz;vec4 mv=viewMatrix*vec4(iP.xyz,1.);if(K>1.5&&K<2.5&&iP.w<2.)q*=min(1.,-mv.z*.009/iP.w);/* a spark by your face is still a spark, not a lamp */mv.xy+=q;vW=iP.xyz;vZ=-mv.z;vS=sz;
         vec3 l=(viewMatrix*vec4(uSun,0.)).xyz;vL=vec3(mat2(c,-s,s,c)*l.xy,l.z);gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `varying vec4 vC,vR,vF;varying vec2 vU;varying vec3 vW,vL;varying float vZ,vS,vH;uniform sampler2D smoke,boom,burst,flame,napalm,uMv;uniform vec3 uSun,uSunL,uAmbL;uniform vec4 uFl;uniform vec3 uFlC;uniform float uTime,uStars;${DEPTH}${G.FOGLIB}
       vec2 cell(float f,vec2 u,float g){f=mod(f,64.);u=clamp(u,g,1.-g);return vec2((mod(f,8.)+u.x)/8.,1.-(floor(f/8.)+1.-u.y)/8.);}
