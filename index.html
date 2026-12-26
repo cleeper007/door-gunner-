@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Door gunner</title>
+<meta name="claude:search" content="A first-person 3D arcade shooter set in the Vietnam War. You are the door gunner on a Huey, firing an M60, a grenade launcher and napalm strikes at Viet Cong soldiers, boats and anti-aircraft guns over a jungle river valley. Lush misty jungle, sun shafts, stencil lettering and a stomping late-60s style roots rock song, with an option to play your own music file. An on-rails helicopter wave shooter built with three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira+Stencil+One&display=swap">
+<style>
+:root{color-scheme:dark;--cream:#f7edd2;--flare:#ff5a1f;--night:#12150c;--olive:#4d5336;--st:"Saira Stencil One","Arial Black",Impact,sans-serif;--sc:"Saira Condensed","Arial Narrow",system-ui,sans-serif;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--cream);font:600 17px/1.4 var(--sc);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas,.layer{position:fixed;inset:0;width:100%;height:100%}
+canvas{display:block;touch-action:none}#hud,.hud{pointer-events:none}
+[hidden]{display:none!important}
+h1,h2,p,dl,dd{margin:0}
+h1,h2{font-family:var(--st);font-weight:400;line-height:.88}
+button{font:700 20px/1 var(--sc);color:var(--cream);background:none;border:0;min-height:48px;padding:0 20px;cursor:pointer;border-radius:3px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.go{background:var(--flare);color:#1b0b03;font-size:26px;min-height:64px;padding:0 38px}.go:hover{background:#ff7a3c}.go:disabled{background:#6f6650;color:#d9cfb4;cursor:progress}
+.opt.wide{grid-template-columns:76px minmax(0,1fr)}.song{display:flex;flex-wrap:wrap;gap:8px}#songName{grid-column:2;font-size:16px;overflow-wrap:anywhere}#songName:empty{display:none}
+.opt button{justify-self:start;min-width:110px}
+.line{box-shadow:inset 0 0 0 2px var(--cream)}.line:hover{background:rgba(247,237,210,.16)}
+kbd{font:700 16px/1 var(--sc);display:inline-block;min-width:30px;text-align:center;padding:6px 8px;background:var(--cream);color:var(--night);border-radius:3px}
+.num{font-variant-numeric:tabular-nums}
+
+#title{display:flex;flex-direction:column;justify-content:space-between;padding:calc(clamp(18px,4vw,52px) + var(--t)) calc(clamp(18px,4.4vw,64px) + var(--r)) calc(clamp(18px,3.4vw,44px) + var(--b)) calc(clamp(18px,4.4vw,64px) + var(--l));background:linear-gradient(180deg,rgba(14,14,8,.34),transparent 34%,transparent 52%,rgba(14,14,8,.8))}
+#title h1{font-size:clamp(66px,min(16.5vw,27vh),236px);text-shadow:0 3px 26px rgba(40,14,0,.35)}
+#title .foot{display:flex;flex-wrap:wrap;gap:20px 44px;align-items:flex-end;justify-content:space-between}
+.start{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.keys{display:grid;grid-template-columns:repeat(2,auto);gap:8px 26px;font-size:18px}
+.keys div{display:flex;gap:10px;align-items:center;white-space:nowrap}
+
+.hud .tl,.hud .tr,.hud .bl,.hud .br{position:absolute;text-shadow:0 1px 5px rgba(0,0,0,.65)}
+.tl{top:calc(16px + var(--t));left:calc(20px + var(--l))}.tr{top:calc(16px + var(--t));right:calc(20px + var(--r));text-align:right}
+.bl{bottom:calc(18px + var(--b));left:calc(20px + var(--l));width:min(250px,42vw)}.br{bottom:calc(18px + var(--b));right:calc(20px + var(--r));display:flex;gap:12px}
+#score{font:400 clamp(30px,5vw,46px)/1 var(--st)}#mult{color:var(--flare);font-size:22px;font-weight:700;min-height:30px}
+#left{font:400 clamp(30px,5vw,46px)/1 var(--st)}
+.bar{height:14px;background:rgba(10,12,6,.6);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--cream);transform-origin:0 50%}.bar.low i{background:var(--flare)}
+.slot{position:relative;width:104px;height:64px;background:rgba(10,12,6,.6);overflow:hidden;padding:8px 10px;font-size:17px;line-height:1.1;border-radius:3px;text-align:left}
+.slot i{position:absolute;inset:auto 0 0 0;height:100%;background:var(--olive);transform-origin:50% 100%;z-index:-1}.slot{z-index:0}.slot.ready i{background:var(--flare)}.slot.ready{color:#1b0b03;text-shadow:none}.slot b{display:block;font-size:14px;font-weight:600}
+#radio{position:absolute;left:50%;top:calc(18px + var(--t));transform:translateX(-50%);width:min(520px,46vw);text-align:center;font-size:clamp(16px,2vw,20px);line-height:1.25;text-shadow:0 1px 6px #000,0 0 2px #000;transition:opacity .35s;opacity:0}#radio b{color:#ffb27a}
+#warn{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:400 clamp(20px,3vw,30px)/1 var(--st);color:var(--flare);text-shadow:0 1px 8px rgba(0,0,0,.7);white-space:nowrap}
+
+#card{display:grid;place-content:center;gap:16px;background:var(--night);padding:24px;transition:opacity .45s;opacity:0;pointer-events:none;text-align:center}
+#card h2{font-size:clamp(46px,10vw,124px)}#card p{font-size:clamp(18px,2.4vw,24px);max-width:34ch;margin-inline:auto}#card .n{color:var(--flare);font-size:clamp(22px,3vw,30px)}
+.menu{display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:26px;padding:24px clamp(20px,7vw,110px);background:linear-gradient(90deg,rgba(16,19,10,.94),rgba(16,19,10,.74) 62%,rgba(16,19,10,.4))}
+.menu h2{font-size:clamp(48px,9vw,112px)}
+.menu .row{display:flex;flex-wrap:wrap;gap:12px}
+label,.opt{display:grid;grid-template-columns:76px minmax(0,280px) 46px;gap:14px;align-items:center;font-size:19px;min-height:44px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:linear-gradient(var(--cream),var(--cream)) center/100% 4px no-repeat;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:34px;background:var(--flare);border-radius:2px}input[type=range]::-moz-range-thumb{width:18px;height:34px;background:var(--flare);border:0;border-radius:2px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:18px 26px;max-width:760px}dt{font-size:17px}dd{font:400 clamp(30px,4.6vw,50px)/1 var(--st)}
+#touch{pointer-events:none}#touch button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;background:rgba(18,21,12,.5);box-shadow:inset 0 0 0 3px var(--cream);padding:0;font-size:17px}
+#tFire{right:calc(22px + var(--r));bottom:calc(26px + var(--b));width:112px;height:112px;font-size:24px!important;background:rgba(255,90,31,.62)!important}
+#tNade{right:calc(148px + var(--r));bottom:calc(22px + var(--b));width:78px;height:78px}#tNap{right:calc(34px + var(--r));bottom:calc(152px + var(--b));width:78px;height:78px}
+#tPause{right:calc(16px + var(--r));top:calc(74px + var(--t));width:52px;height:52px;font-size:15px!important}
+#touch .ready{background:var(--flare)!important;color:#1b0b03}
+#fade{background:var(--night);opacity:1;transition:opacity .5s;pointer-events:none}
+body.touch .br,body.touch .keys.pc,body:not(.touch) .keys.tc{display:none}
+body.touch .bl{width:min(170px,34vw)}
+body.playing{cursor:none}
+@media(max-width:560px){.keys{font-size:16px;gap:7px 16px}.go{width:100%}.start{width:100%}#radio{top:calc(140px + var(--t));width:88vw}}
+@media(max-height:480px){.keys{font-size:15px}.keys kbd{padding:4px 6px}.menu{gap:12px;padding-block:14px}.menu h2{font-size:44px}.go{min-height:50px;font-size:22px}.menu .go{width:auto}dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 22px}dd{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="View from the helicopter door"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+
+<div id="play" class="layer hud" hidden>
+  <div class="tl"><div id="score" class="num">0</div><div id="mult"></div></div>
+  <div class="tr"><div id="left" class="num">0</div><div>enemies left</div></div>
+  <div class="bl"><div id="hullT">Hull</div><div class="bar" id="hull"><i></i></div></div>
+  <div class="br"><div class="slot" id="nade"><i></i>Grenade<b>Space</b></div><div class="slot" id="nap"><i></i>Napalm<b>F</b></div></div>
+  <p id="radio" role="status"></p><p id="warn"></p>
+  <div id="touch" hidden><button id="tFire">Fire</button><button id="tNade">M79</button><button id="tNap">Napalm</button><button id="tPause">Pause</button></div>
+</div>
+
+<div id="fade" class="layer"></div>
+<div id="card" class="layer"><p class="n" id="cN"></p><h2 id="cT"></h2><p id="cP"></p></div>
+
+<section id="title" class="layer">
+  <h1>Door<br>gunner</h1>
+  <div class="foot">
+    <div class="start"><button class="go" id="go" disabled>Warming up the engine</button><p id="note">Turn your sound up.</p><button class="line" id="pickSong2">Put your own song on the radio</button></div>
+    <div class="keys pc"><div><kbd>Mouse</kbd>Aim</div><div><kbd>Left click</kbd>Fire the M60</div><div><kbd>Right click</kbd>Zoom</div><div><kbd>Space</kbd>Grenade</div><div><kbd>F</kbd>Napalm run</div><div><kbd>Esc</kbd>Pause</div></div>
+    <div class="keys tc"><div>Drag anywhere to aim</div><div>Hold Fire to shoot</div><div>M79 lobs a grenade</div><div>Napalm fills with kills</div></div>
+  </div>
+</section>
+
+<section id="pause" class="layer menu" hidden>
+  <h2>Holding pattern</h2>
+  <div><label for="vMusic">Music<input type="range" id="vMusic" min="0" max="100" value="70"><span id="oMusic" class="num">70</span></label>
+  <label for="vSfx">Effects<input type="range" id="vSfx" min="0" max="100" value="80"><span id="oSfx" class="num">80</span></label>
+  <label for="vSens">Aim<input type="range" id="vSens" min="30" max="200" value="100"><span id="oSens" class="num">100</span></label>
+  <div class="opt wide">Song<span class="song"><button class="line" id="pickSong">Use my own song or video</button><button class="line" id="stockSong" hidden>Game song</button><input type="file" id="songFile" accept="audio/*,video/*" hidden></span><span id="songName" role="status"></span></div>
+  <div class="opt">Graphics<button class="line" id="gfx" aria-label="Graphics quality"><span id="oGfx">Auto</span></button></div></div>
+  <div class="row"><button class="go" id="resume">Back to the door</button><button class="line" id="quit">Quit to title</button></div>
+</section>
+
+<section id="over" class="layer menu" hidden>
+  <h2 id="oT">Shot down</h2>
+  <dl><div><dt>Score</dt><dd id="rScore" class="num"></dd></div><div><dt>Best</dt><dd id="rBest" class="num"></dd></div><div><dt>Kills</dt><dd id="rKills" class="num"></dd></div><div><dt>Accuracy</dt><dd id="rAcc" class="num"></dd></div><div><dt>Top streak</dt><dd id="rStreak" class="num"></dd></div><div><dt>Sortie</dt><dd id="rSort" class="num"></dd></div></dl>
+  <div class="row"><button class="go" id="again">Fly again</button><button class="line" id="home">Title</button></div>
+</section>
+
+<script src="lib/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/land.js"></script>
+<script src="js/flora.js"></script>
+<script src="js/world.js"></script>
+<script src="js/models.js"></script>
+<script src="js/men.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
