@@ -90,13 +90,13 @@
           vec3 clay=mix(vec3(.088,.056,.031),vec3(.160,.112,.070),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
-        float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.25,inn=smoothstep(.72,1.0,ed);
+        float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.30+(vn(q*1.45+5.)-.5)*.30+(mid-.5)*.35,inn=smoothstep(.62,1.0,ed);
           vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
-          if(kind<1.5){float mudl=smoothstep(.55,.75,fb(q*.21+rn*40.));mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));// seedlings too far off to draw one by one: a green haze over the water, thin or drowned in places
+          if(kind<1.5){float mudl=smoothstep(.50,.68,fb(q*.21+rn*40.)*.8+vn(q*1.3)*.2);mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));// seedlings too far off to draw one by one: a green haze over the water, thin or drowned in places
             float stand=smoothstep(.34,.60,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28)*(kind>.5?1.:.72);
             float cov=stand*(1.-mudl*.6)*(kind>.5?.40:.22)*smoothstep(45.,120.,dist);
             float weed=smoothstep(.60,.74,fb(q*.17+rn*77.))*smoothstep(.35,.6,vn(q*2.3))*.8;cov=max(cov,weed*.7);fc=mix(fc,mix(r.rgb*vec3(1.35,1.45,.80),vec3(.085,.125,.022),.4),cov);gWet*=1.-cov*.80;}
-          else if(kind<2.5){fc=r.rgb*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);fn=nR;float thin=smoothstep(.36,.24,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.085,.068,.040),thin*.75);gWet=max(gWet,inn*thin*.75);}
+          else if(kind<2.5){fc=r.rgb*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.72,.80,.80),vec3(1.32,1.10,.86),smoothstep(.32,.68,pat));float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.085,.068,.040),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
           c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
@@ -132,7 +132,9 @@
         // thick with silt: broad plumes of paler and greener water, lit through the faces of the ripples
         float pl=fb(vec2(rx*.075,q.y*.02-t*.022)+31.),pf=fb(vec2(rx*.4+n2.x*.6,q.y*.11-t*.07));vec3 silt=uWater*mix(vec3(.62,.72,.60),vec3(.98,.90,.78),smoothstep(.3,.7,pl))*(.84+.30*pf);vec2 ws=n2*.35*wn+n3*.55*wn*k3+(n4+n5)*.5*wn*k4;silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*.30,.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
         float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*uGlow*(1.-rf.a)*far_;}
-        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.10+.055,0.,1.))+sp;
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.10+mix(.055,.15,rf.a),0.,1.))+sp;
+        // the bridge posts: a dark line where each one stands in the water and a short broken wake below it
+        {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;if(a.y>0.){float w=.10+a.y*.20,e=abs(abs(a.x)-w);float k=exp(-e*e*260.)*exp(-a.y*.55)*(.35+.9*vn(vec2(a.x*5.,a.y*3.-t*2.4)));c+=lt*vec3(.30,.27,.21)*k*.55;}}}}
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`

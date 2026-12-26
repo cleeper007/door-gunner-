@@ -55,6 +55,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:18p
 #tFire{right:calc(22px + var(--r));bottom:calc(26px + var(--b));width:112px;height:112px;font-size:24px!important;background:rgba(255,90,31,.62)!important}
 #tNade{right:calc(148px + var(--r));bottom:calc(22px + var(--b));width:78px;height:78px}#tNap{right:calc(34px + var(--r));bottom:calc(152px + var(--b));width:78px;height:78px}
 #tPause{right:calc(16px + var(--r));top:calc(74px + var(--t));width:52px;height:52px;font-size:15px!important}
+@media(max-height:430px){#tPause{right:calc(128px + var(--r));top:calc(18px + var(--t))}}
 #touch .ready{background:var(--flare)!important;color:#1b0b03}
 #fade{background:var(--night);opacity:1;transition:opacity .5s;pointer-events:none}
 body.touch .br,body.touch .keys.pc,body:not(.touch) .keys.tc{display:none}
