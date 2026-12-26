@@ -88,12 +88,12 @@
         // paddies
         float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.25,inn=smoothstep(.72,1.0,ed);
           vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
-          if(kind<1.5){float mudl=smoothstep(.55,.75,fb(q*.21+rn*40.));fc=cm*mix(.62,.95,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));if(kind>.5)fc=mix(fc,r.rgb*1.1,.22*smoothstep(60.,170.,dist));}
+          if(kind<1.5){float mudl=smoothstep(.55,.75,fb(q*.21+rn*40.));mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));if(kind>.5)fc=mix(fc,r.rgb*1.1,.22*smoothstep(60.,170.,dist));}
           else if(kind<2.5){fc=r.rgb*mix(vec3(.8,.98,.72),vec3(1.12,1.1,.82),rn)*(.8+.4*mid);fn=nR;}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
           c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
-        gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));
+        gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
         float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
         nn*=smoothstep(230.,40.,dist)*.9;gNw=normalize(gNw+vec3(nn.x,0.,-nn.y)*(1.-gWet));
@@ -103,7 +103,7 @@
         .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
           vec4 rf=mirror(vW,R,1.+br*1.5);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.55;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.25+.05,0.,1.))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.55;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.25+.13,0.,1.)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
