@@ -27,8 +27,33 @@
   const body = k => { if (geos[k]) return geos[k]; const L = LOOKS[k], cols = L.c.map(C), n = M.n, B = new G.Builder(); if (L.hat) hatGeo(L.hat, B); const hg = L.hat ? B.build() : null, hi = hg ? (hg.index ? hg.index.array : [...Array(hg.attributes.position.count).keys()]) : [], hn = hg ? hg.attributes.position.count : 0, N = n + hn, P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), Co = new Float32Array(N * 3), SI = new Uint8Array(N * 4), SW = new Uint8Array(N * 4);
     for (let i = 0; i < n; i++) { const id = M.id[i], c = cols[id], s = (.34 + .66 * M.ao[i] / 255) * (id === 2 ? 1 : .84 + .32 * noise(M.P[i * 3] * .0011, M.P[i * 3 + 1] * .0011 + M.P[i * 3 + 2] * .0007)); for (let j = 0; j < 3; j++) { P[i * 3 + j] = M.P[i * 3 + j] / 65535 * M.s + M.lo[j]; Nn[i * 3 + j] = M.N[i * 3 + j] / 127; } const y = P[i * 3 + 1], mud = smooth(.62, .1, y) * .5 * noise(P[i * 3] * 20 + 9, y * 16); Co[i * 3] = lerp(c.r * s, .12, mud); Co[i * 3 + 1] = lerp(c.g * s, .075, mud); Co[i * 3 + 2] = lerp(c.b * s, .042, mud); }
     SI.set(M.si); SW.set(M.sw); if (hg) { P.set(hg.attributes.position.array, n * 3); Nn.set(hg.attributes.normal.array, n * 3); Co.set(hg.attributes.color.array, n * 3); for (let i = n; i < N; i++) { SI[i * 4] = HEAD; SW[i * 4] = 255; } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(Co, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, true)); const ix = new Uint16Array(M.I.length + hi.length); ix.set(M.I); for (let i = 0; i < hi.length; i++) ix[M.I.length + i] = hi[i] + n; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(new V3(0, .8, 0), 1.7); return geos[k] = g; };
-  const mat = () => mats.m || (mats.m = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(Co, 3)); const K = new Uint8Array(N * 2); for (let i = 0; i < n; i++) { K[i * 2] = M.id[i] === 2 ? 255 : 0; K[i * 2 + 1] = M.id[i] < 2 ? 255 : 0; } if (L.hat === 'cone') for (let i = n; i < N; i++) K[i * 2] = K[i * 2 + 1] = 255; g.setAttribute('aK', new THREE.BufferAttribute(K, 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, true)); const ix = new Uint16Array(M.I.length + hi.length); ix.set(M.I); for (let i = 0; i < hi.length; i++) ix[M.I.length + i] = hi[i] + n; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(new V3(0, .8, 0), 1.7); return geos[k] = g; };
+  // faces and cloth are drawn on in the figure's rest pose, so they stay put as it moves: sockets, brows, nose, mouth, and folds that gather at the joints
+  const DRESS = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aK;varying vec2 vK;varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;vRest=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vK;varying vec3 vRest;
+      float mh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+      float mn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(mh(i),mh(i+vec3(1,0,0)),f.x),mix(mh(i+vec3(0,1,0)),mh(i+vec3(1,1,0)),f.x),f.y),mix(mix(mh(i+vec3(0,0,1)),mh(i+vec3(1,0,1)),f.x),mix(mh(i+vec3(0,1,1)),mh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      float blob(vec2 p,vec2 c,vec2 r){vec2 q=(p-c)/r;return exp(-dot(q,q));}
+      float cloth(vec3 p){float w=mn(p*7.);float a=mn(vec3(p.x*13.,p.y*34.+w*5.,p.z*13.)),b=mn(vec3(p.x*30.+w*4.,p.y*15.,p.z*30.)+7.);a=1.-abs(a*2.-1.);b=1.-abs(b*2.-1.);
+        float j=.45+.9*exp(-pow((p.y-.50)/.09,2.))+.7*exp(-pow((p.y-.12)/.08,2.))+.7*exp(-pow((p.y-1.0)/.07,2.))+.6*exp(-pow((abs(p.x)-.36)/.07,2.));return (a*.62+b*.38)*j;}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {float near=clamp(1.6-length(vViewPosition)*.007,0.,1.);
+        if(vK.x>.5&&vK.y>.5){float r=length(vRest.xz),a=atan(vRest.x,vRest.z);float ring=.5+.5*sin(r*310.),rib=smoothstep(.86,1.,abs(sin(a*8.)));diffuseColor.rgb*=mix(1.,(.74+.26*ring)*(1.-.16*rib)*(.78+.36*mn(vec3(a*22.,r*46.,3.))),near);}
+        else if(vK.y>.5){float f=cloth(vRest);diffuseColor.rgb*=mix(1.,.70+.52*f,near);diffuseColor.rgb*=.93+.14*mn(vRest*260.)*near;}
+        else if(vK.x>.5&&vRest.y>1.44&&abs(vRest.x)<.1&&vRest.z>.0){vec2 p=vec2(abs(vRest.x),vRest.y);float fr=smoothstep(.015,.055,vRest.z);vec3 c=diffuseColor.rgb;
+          c*=1.-.50*fr*blob(p,vec2(.031,1.568),vec2(.021,.011));                                     // sockets
+          c*=1.-.72*fr*blob(p,vec2(.032,1.584),vec2(.017,.0042));                                    // brows
+          float eye=fr*smoothstep(1.,.75,length((p-vec2(.031,1.566))/vec2(.0125,.0052)));c=mix(c,vec3(.42,.39,.35),eye*.75);c=mix(c,vec3(.02,.013,.01),fr*smoothstep(1.,.6,length((p-vec2(.030,1.566))/vec2(.0055,.0058)))); 
+          c*=1.-.62*fr*blob(p,vec2(.031,1.572),vec2(.014,.0022));
+          c*=1.-.34*fr*blob(p,vec2(.0165,1.532),vec2(.0065,.015));c*=1.+.20*fr*blob(p,vec2(0.,1.545),vec2(.007,.02));  // nose
+          c*=1.-.55*fr*blob(p,vec2(.0,1.517),vec2(.014,.0045));                                      // under it
+          c=mix(c,c*vec3(.86,.58,.54),fr*.8*blob(p,vec2(0.,1.497),vec2(.022,.0075)));c*=1.-.6*fr*blob(p,vec2(0.,1.4985),vec2(.022,.0018)); // mouth
+          c*=1.-.30*blob(p,vec2(.060,1.515),vec2(.020,.028));c*=1.-.25*fr*blob(p,vec2(0.,1.483),vec2(.02,.005));c*=.92+.16*mn(vRest*90.);diffuseColor.rgb=mix(diffuseColor.rgb,c,near);}
+      }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if(vK.y>.5&&vK.x<.5){float k=clamp(1.5-length(vViewPosition)*.010,0.,1.);if(k>0.){float e=.004,f=cloth(vRest);vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);float hx=dFdx(f),hy=dFdy(f);vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);vec3 gr=sign(det)*(hx*r1+hy*r2);normal=normalize(max(abs(det),1e-9)*normal+gr*.011*k);}}`); }; DRESS.key = 'dress';
+  const mat = () => mats.m || (mats.m = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), DRESS));
   const gmat = () => mats.g || (mats.g = G.mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 })));
 
   // ---- posing ----
