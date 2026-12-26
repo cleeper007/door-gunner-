@@ -78,6 +78,8 @@
         float wd=smoothstep(.28,.72,L.b+(mid-.5)*.7)*smoothstep(.0,.2,L.b);
         float wm=max(smoothstep(1.7,.5,vW.y+(mid-.5)*1.2),smoothstep(.16,.34,steep)*step(vW.y,4.));if(!in_)wm=smoothstep(1.4,.3,vW.y);
         vec4 w=vec4(1.,wj*1.6,wm*2.4,wd*2.2);w*=vec4(.3+g.a,.3+l.a,.3+m.a,.4+d.a);w.x*=(1.-wj*.8)*(1.-wm)*(1.-wd);w=max(w-max(max(w.x,w.y),max(w.z,w.w))*.45,0.);w/=w.x+w.y+w.z+w.w;
+        { // open ground: tussocks, straw and worn earth, so it never reads as lawn from the air
+          float tu=vn(q*.85+3.)*.5+vn(q*2.1)*.32+vn(q*5.3)*.18,pt=fb(q*.055+20.);cg*=mix(.52,1.32,smoothstep(.30,.68,tu));cg=mix(cg,dot(cg,vec3(.4))*vec3(1.45,1.12,.55),smoothstep(.46,.70,pt+(tu-.5)*.5)*.55);cg=mix(cg,cd*.85,smoothstep(.60,.74,vn(q*.33+40.)*.7+tu*.4)*.55);}
         vec3 c=cg*w.x+cl*w.y+cm*w.z+cd*w.w;vec2 nn=nG*w.x*.8+nL*w.y+nM*w.z*1.2+nD*w.w*1.2;gWet=0.;
         // damp and darker toward the waterline
         c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=smoothstep(.45,.0,vW.y)*.6;
@@ -116,13 +118,13 @@
         float dx=46.*.0095*cos(q.y*.0095)+22.*.021*cos(q.y*.021+1.3);vec2 fl=normalize(vec2(dx,1.)),sd=vec2(fl.y,-fl.x);float rx=q.x-(46.*sin(q.y*.0095)+22.*sin(q.y*.021+1.3));vec2 f=vec2(rx*.96,q.y*1.12);
         float t=uTime;float sl=fb(vec2(rx*.05,q.y*.016-t*.02)+3.),sl2=fb(vec2(rx*.16,q.y*.045-t*.05)+9.);float ru=smoothstep(.36,.66,sl*.65+sl2*.35);
         vec2 n1=wv(f*.052+vec2(.0,-t*.020)),n2=wv(f.yx*.131+vec2(t*.031,-t*.012)),n3=wv(f*.33+vec2(t*.05,-t*.07)),n4=wv(f.yx*.74-vec2(t*.09,t*.04));
-        float far=1./(1.+d*.006);vec2 g=n1*.055*(.4+ru)+n2*.075*(.3+ru)+(n3*.085+n4*.06*(1.+uRain*2.))*(.18+ru)*far;g*=(.55+uRain*.5)*mix(.5,1.,smoothstep(.0,.7,dep));vec2 rn=vec2(0.);if(uRain>.5){rn=rings(q,t);g+=rn*.42*smoothstep(95.,25.,d);}
+        float far=1./(1.+d*.006);vec2 g=n1*.055*(.4+ru)+n2*.075*(.3+ru)+(n3*.085+n4*.06*(1.+uRain*2.))*(.18+ru)*far*mix(1.,.38,smoothstep(.3,.85,V.y));g*=(.55+uRain*.5)*mix(.5,1.,smoothstep(.0,.7,dep));vec2 rn=vec2(0.);if(uRain>.5){rn=rings(q,t);g+=rn*.42*smoothstep(95.,25.,d);}
         vec3 n=normalize(vec3(g.x*sd.x+g.y*fl.x,1.,g.x*sd.y+g.y*fl.y));vec3 R=reflect(-V,n);R.y=abs(R.y)+.006;R=normalize(R);float c1=max(dot(n,V),0.);float F=.02+.98*pow(1.-c1,5.);F=mix(F,F*.8+.02,ru*far);
         vec4 rf=mirror(vW,R,.6+ru*2.2);float far_=in_?texture2D(uFar,uv).r:1.;vec4 cn=in_?texture2D(uCan,uv):vec4(0.);
         vec3 lt=uAmbL*1.25*(1.-.55*cn.r)+uSunL*max(uSun.y,.12)*1.15*mix(.45,1.,far_);
-        vec3 silt=uWater*mix(.74,.78,smoothstep(.2,2.4,dep))*(.74+.42*sl2+.16*n1.x+.22*(fb(q*.35+vec2(0.,-t*.05))-.5));vec2 ws=(n1*.5+n2*.35+n3*.5+n4*.3);silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*(.20+.35*ru),.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
+        vec3 silt=uWater*mix(.74,.78,smoothstep(.2,2.4,dep))*(.74+.42*sl2+.12*n1.x+.07*(fb(q*.35+vec2(0.,-t*.05))-.5));vec2 ws=(n1*.7+n2*.45+n3*.15);silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*(.12+.22*ru),.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
         float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,700.)*16.+pow(s,60.)*.55)*uGlow*(1.-rf.a)*far_;
-        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.12,0.,1.))+sp;
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.12+.10,0.,1.))+sp;
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`

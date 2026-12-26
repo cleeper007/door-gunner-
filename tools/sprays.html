@@ -4,8 +4,8 @@
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 // len, wid: leaf size in cell units; n: leaves per whorl; gap: distance between whorls; el: how far leaves lift off the whorl plane
-const KINDS={A:{len:.112,wid:.043,n:[7,11],gap:.116,el:.35,base:[.045,.088,.017],young:[.15,.22,.035],yp:.16,tip:.55},
- B:{len:.083,wid:.038,n:[6,10],gap:.092,el:.4,base:[.066,.110,.022],young:[.20,.24,.04],yp:.22,tip:.5},
+const KINDS={A:{len:.112,wid:.043,n:[7,11],gap:.116,el:.35,base:[.045,.088,.017],young:[.15,.22,.035],yp:.16,tip:.55,alt:9},
+ B:{len:.083,wid:.038,n:[6,10],gap:.092,el:.4,base:[.066,.110,.022],young:[.20,.24,.04],yp:.22,tip:.5,alt:11},
  C:{len:.142,wid:.026,n:[7,11],gap:.118,el:-.1,base:[.038,.078,.024],young:[.11,.16,.04],yp:.10,tip:.42},
  D:{len:.150,wid:.060,n:[3,5],gap:.125,el:.25,base:[.090,.122,.030],young:[.19,.22,.05],yp:.2,tip:.5,pin:9}};
 const leafGeo=(p,n,u,c,id,O,dir,up,L,W,col,tip,curl)=>{const side=V(0,0,0).crossVectors(dir,up).normalize(),nn=V(0,0,0).crossVectors(side,dir).normalize(),S=5;const row=[];
@@ -22,6 +22,12 @@ function grow(kind,seed){const K=KINDS[kind],R=rng(seed),rr=(a,b)=>a+R()*(b-a),p
   sites.forEach((s,i)=>{let best=B,bd=9;for(let j=0;j<i;j++){const q=sites[j],d=Math.hypot(q.x-s.x,q.y-s.y)+Math.abs(q.d-s.d)*-.25;if(q.d<s.d-.04&&d<bd){bd=d;best=q;}}if(i<3)best=B;s.par=best;best.kids=(best.kids||0)+1;});
   for(const s of sites){const a=V(s.par.x,s.par.y,s.par.z-.03),b=V(s.x,s.y,s.z-.02),m=a.clone().lerp(b,.5).add(V(rr(-.02,.02),.012,-.02)),w=.0028+.0012*Math.min(4,s.kids||0);twig(p,n,u,c,id,a,m,w*1.3,w);twig(p,n,u,c,id,m,b,w,.0026);}
   for(const s of sites){const out=V((s.x-.5)*1.2+rr(-.42,.42),(s.y-.36)*1.1+rr(-.3,.45),.55+s.z*1.5).normalize(),big=rr(.72,1.12),t1=V(0,1,0).addScaledVector(out,-out.y).normalize(),t2=V(0,0,0).crossVectors(out,t1),m=Math.round(rr(...K.n)),a0=rr(0,6.28),young=R()<K.yp,tone=rr(.75,1.25);
+    if(K.alt){ // leaves alternate along a drooping twig, the usual tropical broadleaf habit
+      const ax=V(s.x-s.par.x+rr(-.05,.05),s.y-s.par.y+rr(-.05,.03),rr(-.02,.06)).normalize(),sd=V(0,0,0).crossVectors(ax,out).normalize(),n2=V(0,0,0).crossVectors(sd,ax).normalize(),ln=K.len*1.55*big,cnt=Math.round(K.alt*rr(.85,1.2));
+      for(let i=0;i<=cnt;i++){const t=i/cnt,e=i%2?1:-1,end=i===cnt,O=V(s.x,s.y,s.z).addScaledVector(ax,(t-.72)*ln),dir=end?ax.clone():sd.clone().multiplyScalar(e*rr(.75,1)).addScaledVector(ax,rr(.45,.85)).addScaledVector(n2,rr(-.05,.4));dir.y-=rr(.15,.5);dir.normalize();
+        const L=K.len*big*rr(.7,1.0)*(.72+.4*Math.sin(Math.PI*Math.min(1,t+.12))),W=K.wid*rr(.82,1.1),f=young&&t>.7?1:R()<.05?.8:rr(0,.22),col=[0,1,2].map(j=>(K.base[j]*(1-f)+K.young[j]*f)*tone*rr(.88,1.12));
+        leafGeo(p,n,u,c,id,O,dir,n2.clone().multiplyScalar(n2.z<0?-1:1).add(V(0,.2,.35)).normalize(),L,W,col,K.tip,rr(.15,.55));}
+      twig(p,n,u,c,id,V(s.x,s.y,s.z-.01).addScaledVector(ax,-.72*ln),V(s.x,s.y,s.z-.01).addScaledVector(ax,.28*ln),.0022,.0012);continue;}
     for(let ring=0;ring<2;ring++){const cnt=ring?Math.ceil(m*.45):m;for(let i=0;i<cnt;i++){const a=a0+ring*.4+i/cnt*6.283+rr(-.22,.22),el=K.el+ring*.55+rr(-.2,.25),dir=t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2,Math.sin(a)).multiplyScalar(Math.cos(el)).addScaledVector(out,Math.sin(el));dir.y-=.18;dir.normalize();
       const L=K.len*big*rr(.62,1.0)*(ring?.72:1),W=K.wid*rr(.85,1.15)*(ring?.8:1),f=young&&ring?1:R()<.05?.8:rr(0,.22),col=[0,1,2].map(j=>(K.base[j]*(1-f)+K.young[j]*f)*tone*rr(.88,1.12)),O=V(s.x,s.y,s.z+ring*.012);
       if(K.pin){const curl=.35,up=out.clone();const sd=V(0,0,0).crossVectors(dir,up).normalize(),nn=V(0,0,0).crossVectors(sd,dir).normalize();const at=t=>O.clone().addScaledVector(dir,t*L).addScaledVector(nn,-curl*t*t*L);twig(p,n,u,c,id,at(0),at(.95),.0016,.0009);
