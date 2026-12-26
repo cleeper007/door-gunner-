@@ -30,7 +30,7 @@
     float boxIn(vec2 p,vec2 a,vec2 b,float r){vec2 q=smoothstep(a-r,a+r,p)*(1.-smoothstep(b-r,b+r,p));return q.x*q.y;}
     float doorSun(vec3 p){float t=(-.93-p.z)/uSunR.z;vec3 q=p+uSunR*t;float r=.006+.012*abs(t);if(p.z>-.93)return uSunR.z<-.01?boxIn(q.xy,vec2(-1.22,-1.18),vec2(1.16,.65),r):0.;return uSunR.z<=0.?1.:1.-boxIn(q.xy,vec2(-4.,-1.35),vec2(4.,.95),r);}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=doorSun(vRig);'))
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(!(dot(normal,normal)>.25))normal=normalize(vNormal);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(!(dot(normal,normal)>.25))normal=normalize(vNormal);if(dot(normal,normalize(vViewPosition))<-.2)normal=-normal;')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(5.));if(!(reflectedLight.directSpecular.r>=0.))reflectedLight.directSpecular=vec3(0.);if(!(reflectedLight.indirectSpecular.r>=0.))reflectedLight.indirectSpecular=vec3(0.);
 {float o=mix(.34,1.,smoothstep(.35,-1.05,vRig.z));reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;
@@ -40,7 +40,7 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
 }`)
       .replace('#include <opaque_fragment>', 'if(!(dot(outgoingLight,vec3(1.))<60.))outgoingLight=diffuseColor.rgb*.25;outgoingLight=clamp(outgoingLight,0.,6.);\n#include <opaque_fragment>'); };
   doorLit.key = 'door';
-  const baked = (k, o = {}) => mats['b_' + k] || (() => { const c = G.tex[k + '_c'], r = G.tex[k + '_r'], n = o.n ? G.tex[k + '_n'] : null; for (const t of [c, r, n]) if (t) t.channel = 0; r.wrapS = r.wrapT = c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; return mats['b_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: c, aoMap: r, roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1, normalMap: n, color: k === 'arms' ? new THREE.Color(1.0, .86, .62) : new THREE.Color(1, 1, 1), normalScale: new THREE.Vector2(o.n || 1, o.n || 1), envMapIntensity: o.env || 1 }), doorLit); })();
+  const baked = (k, o = {}) => mats['b_' + k] || (() => { const c = G.tex[k + '_c'], r = G.tex[k + '_r'], n = o.n ? G.tex[k + '_n'] : null; for (const t of [c, r, n]) if (t) t.channel = 0; r.wrapS = r.wrapT = c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; return mats['b_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: c, aoMap: r, roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1, normalMap: n, color: k === 'arms' ? new THREE.Color(1.0, .86, .62) : new THREE.Color(1, 1, 1), normalScale: new THREE.Vector2(o.n || 1, o.n || 1), envMapIntensity: o.env || 1, side: k === 'arms' ? THREE.DoubleSide : THREE.FrontSide }), doorLit); })();
   const part = (k, o) => { const m = new THREE.Mesh(G.sculpt[k], baked(k, o)); m.frustumCulled = false; return m; };
   G.models.cabin = () => { const g = new THREE.Group(); g.add(part('cabin'));
     const rotor = G.models.blades(7.2, .36, .42);  rotor.position.set(-.3, 1.75, 1.2); g.add(rotor); g.userData.rotor = rotor; return g; };

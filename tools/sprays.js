@@ -1,0 +1,3 @@
+// node tools/sprays.js <base url> <out dir> : bakes the leaf sprays, then tools/sprays.py packs them into the atlas
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const [,,url,out]=process.argv,b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto(url+'/tools/sprays.html');
+let i=0;for(const [k,s] of [['A',11],['A',23],['B',31],['B',47],['C',53],['C',61],['D',71],['D',83]]){const r=await p.evaluate(([k,s])=>bake(k,s,2048),[k,s]);r.forEach((d,j)=>fs.writeFileSync(`${out}/${i}_${j?'n':'c'}.png`,Buffer.from(d.split(',')[1],'base64')));i++;}await b.close();})();

@@ -26,6 +26,14 @@
     G.gndC = pack(C, true); G.gndN = pack(M, false);
   };
 
+  // broad ground colour, baked once; grass and rice read it so tufts always match the soil or crop around them
+  G.bakeTint = r => { const U = G.U, rt = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, type: THREE.HalfFloatType }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { uLand: U.uLand, uPlot: U.uPlot, uGC: U.uGC }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 u;uniform sampler2D uLand,uPlot;uniform mediump sampler2DArray uGC;${G.NOISE}vec3 av(float i){return textureLod(uGC,vec3(.5,.5,i),9.).rgb;}
+    void main(){vec2 q=(u-.5)*512.;vec4 L=texture2D(uLand,u);float mac=fb(q*.031),mid=fb(q*.13+7.),dry=smoothstep(.42,.68,mac*.7+mid*.3);vec3 cg=av(0.)*mix(vec3(.86,.98,.8),vec3(1.62,1.24,.98),dry)*(.72+.56*mid);
+      cg=mix(cg,av(1.)*vec3(.8,.95,.62),smoothstep(.35,.8,L.a)*.5);float wm=smoothstep(1.5,.4,L.r);cg=mix(cg,av(0.)*vec3(.95,1.05,.7)*.85,wm*.6);
+      float code=texture2D(uPlot,u).r*255.;if(code>30.&&L.g>.6){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;vec3 r=av(4.);if(kind<1.5)cg=r*vec3(1.05,1.15,.8);else if(kind<2.5)cg=r*mix(vec3(.8,.98,.72),vec3(1.12,1.1,.82),rn)*(.8+.4*mid);else if(kind<3.5)cg=(r*.55+dot(r,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);}
+      gl_FragColor=vec4(cg,1.);}` })); m.frustumCulled = false; sc.add(m); const o = r.getRenderTarget(); r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(o); U.uTint = { value: rt.texture }; };
+
   G.buildLand = (scene, low) => {
     const U = G.U, half = THREE.DataUtils.toHalfFloat;
     { const d = new Uint16Array(N * N * 4); for (let i = 0; i < N * N; i++) { d[i * 4] = half(HI[i]); d[i * 4 + 1] = half(ED[i] / 255 * 4); d[i * 4 + 2] = half(DI[i] / 255); d[i * 4 + 3] = half(JU[i]); } const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uLand = { value: t }; }
@@ -34,6 +42,7 @@
 
     // ---------- shared water look ----------
     const WATER = G.WATERLIB = `uniform sampler2D uRefl,uWave;uniform mat4 uReflM;uniform float uReflOn;
+    vec2 rings(vec2 p,float t){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.35:2.3)+float(k)*7.3,c=floor(q),f=fract(q)-.5;float r=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5),a=fract(t*(1.1+.5*r)+r*17.);vec2 o=(vec2(fract(r*91.7),fract(r*47.3))-.5)*.4;f-=o;float d=length(f),w=d-a*.30;s+=f/max(d,.01)*sin(w*70.)*exp(-w*w*900.)*(1.-a)*step(d,.3);}return s;}
     vec2 wv(vec2 p){return texture2D(uWave,p).xy*2.-1.;}
     // look the mirrored scene up along the actual reflected ray, so ripples bend it the right way and paddies at any height still line up
     vec4 mirror(vec3 P,vec3 R,float blur){vec3 sk=skyBase(R);if(uReflOn<.5)return vec4(sk,0.);vec4 q=uReflM*vec4(P+R*46.,1.);vec2 uv=q.xy/q.w;vec4 r=textureLod(uRefl,clamp(uv,.002,.998),blur);float in_=smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)))*step(0.,q.w);return vec4(mix(sk,r.rgb,in_),r.a*in_);}`;
@@ -54,7 +63,7 @@
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNw=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
-        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}
+        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
         // each layer is sampled twice at different turns and sizes so the tile never shows
         vec4 lay(float i,vec2 q,float s,float k,out vec2 n){vec2 a=q/s,b=mat2(.809,.588,-.588,.809)*q/(s*1.73)+.37;vec4 A=texture(uGC,vec3(a,i)),B=texture(uGC,vec3(b,i));vec2 na=texture(uGN,vec3(a,i)).xy*2.-1.,nb=mat2(.809,-.588,.588,.809)*(texture(uGN,vec3(b,i)).xy*2.-1.);float m=smoothstep(.35,.65,k+(A.a-B.a)*.5);n=mix(na,nb,m);return mix(A,B,m);}`)
         .replace('#include <color_fragment>', `{
@@ -72,6 +81,10 @@
         vec3 c=cg*w.x+cl*w.y+cm*w.z+cd*w.w;vec2 nn=nG*w.x*.8+nL*w.y+nM*w.z*1.2+nD*w.w*1.2;gWet=0.;
         // damp and darker toward the waterline
         c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=smoothstep(.45,.0,vW.y)*.6;
+        // cut banks: rain grooves down the face, bedding bands, a dark undercut below the turf
+        {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01){vec4 k1=lay(2.,vec2(q.x+q.y,vW.y*2.2+q.x*.3),5.,mic,nM);float gv=fb(vec2(q.x*.9+q.y*.35,q.y*.9-q.x*.35)),gf=vn(q*3.1),bd=vn(vec2(vW.y*4.+mid*3.,mac*6.));
+          vec3 clay=mix(vec3(.088,.056,.031),vec3(.205,.137,.080),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
+        c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
         float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.25,inn=smoothstep(.72,1.0,ed);
           vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
@@ -87,32 +100,32 @@
         vec4 cn=in_?texture2D(uCan,uv):vec4(0.);gOcc=1.-.62*cn.r;gFarS=in_?mix(1.,texture2D(uFar,uv).r,smoothstep(88.,106.,max(abs(q.x-uFocus.x),abs(q.y-uFocus.z)))):mix(.5,1.,hill*0.+.5);
         diffuseColor.rgb=c;}`).replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);')
         .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse*=gFarS;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=gOcc;')
-        .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.06);
+        .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
           vec4 rf=mirror(vW,R,1.+br*1.5);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          vec3 body=outgoingLight*.55;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.25+.05,0.,1.))+sp,gWet);}\n#include <opaque_fragment>`);
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.55;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.25+.05,0.,1.))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
     // ---------- river ----------
     const wm = new THREE.ShaderMaterial({
       uniforms: U, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: `varying vec3 vW;uniform float uTime,uAmb,uRain,uFlash,uGlow;uniform vec3 uWater,uSunL,uAmbL,uSun,uSunCol;uniform sampler2D uLand,uFar,uCan;${G.NOISE}${G.FOGLIB}${G.SKYFN}${WATER}
+      fragmentShader: `varying vec3 vW;uniform float uTime,uAmb,uRain,uFlash,uGlow;uniform vec3 uWater,uSunL,uAmbL,uSun,uSunCol;uniform sampler2D uLand,uFar,uCan;${G.NOISE}${G.FOGLIB}${G.SKYFN}${WATER}${G.FLARELIB}
       void main(){vec3 V=cameraPosition-vW;float d=length(V);V/=d;vec2 q=vW.xz,uv=q/${S}.+.5;bool in_=max(abs(q.x),abs(q.y))<255.;vec4 L=in_?texture2D(uLand,uv):vec4(-2.4,0.,0.,0.);float dep=max(-L.r,0.);
         // current runs along the bends; ripples ride on it, broken up by slick patches
         float dx=46.*.0095*cos(q.y*.0095)+22.*.021*cos(q.y*.021+1.3);vec2 fl=normalize(vec2(dx,1.)),sd=vec2(fl.y,-fl.x);float rx=q.x-(46.*sin(q.y*.0095)+22.*sin(q.y*.021+1.3));vec2 f=vec2(rx*.96,q.y*1.12);
         float t=uTime;float sl=fb(vec2(rx*.05,q.y*.016-t*.02)+3.),sl2=fb(vec2(rx*.16,q.y*.045-t*.05)+9.);float ru=smoothstep(.36,.66,sl*.65+sl2*.35);
         vec2 n1=wv(f*.052+vec2(.0,-t*.020)),n2=wv(f.yx*.131+vec2(t*.031,-t*.012)),n3=wv(f*.33+vec2(t*.05,-t*.07)),n4=wv(f.yx*.74-vec2(t*.09,t*.04));
-        float far=1./(1.+d*.006);vec2 g=n1*.055*(.4+ru)+n2*.075*(.3+ru)+(n3*.085+n4*.06*(1.+uRain*2.))*(.18+ru)*far;g*=(.55+uRain*.9)*mix(.22,1.,smoothstep(.0,.9,dep));
+        float far=1./(1.+d*.006);vec2 g=n1*.055*(.4+ru)+n2*.075*(.3+ru)+(n3*.085+n4*.06*(1.+uRain*2.))*(.18+ru)*far;g*=(.55+uRain*.5)*mix(.5,1.,smoothstep(.0,.7,dep));vec2 rn=vec2(0.);if(uRain>.5){rn=rings(q,t);g+=rn*.42*smoothstep(95.,25.,d);}
         vec3 n=normalize(vec3(g.x*sd.x+g.y*fl.x,1.,g.x*sd.y+g.y*fl.y));vec3 R=reflect(-V,n);R.y=abs(R.y)+.006;R=normalize(R);float c1=max(dot(n,V),0.);float F=.02+.98*pow(1.-c1,5.);F=mix(F,F*.8+.02,ru*far);
         vec4 rf=mirror(vW,R,.6+ru*2.2);float far_=in_?texture2D(uFar,uv).r:1.;vec4 cn=in_?texture2D(uCan,uv):vec4(0.);
         vec3 lt=uAmbL*1.25*(1.-.55*cn.r)+uSunL*max(uSun.y,.12)*1.15*mix(.45,1.,far_);
-        vec3 silt=uWater*mix(1.14,.8,smoothstep(.3,2.4,dep))*(.86+.3*sl2+.12*n1.x);vec3 bed=vec3(.085,.062,.04);vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
+        vec3 silt=uWater*mix(.74,.78,smoothstep(.2,2.4,dep))*(.74+.42*sl2+.16*n1.x+.22*(fb(q*.35+vec2(0.,-t*.05))-.5));vec2 ws=(n1*.5+n2*.35+n3*.5+n4*.3);silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*(.20+.35*ru),.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
         float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,700.)*16.+pow(s,60.)*.55)*uGlow*(1.-rf.a)*far_;
-        vec3 c=mix(body,rf.rgb,clamp(F*1.12,0.,1.))+sp;
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.12,0.,1.))+sp;
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
-        gl_FragColor=vec4(airFog(c,-V,d),1.);}`
+        if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`
     });
     const wg = new THREE.PlaneGeometry(700, 4600, 1, 24).rotateX(-Math.PI / 2), rm = new THREE.Mesh(wg, wm); rm.frustumCulled = false; scene.add(rm); G.riverMesh = rm;
 
