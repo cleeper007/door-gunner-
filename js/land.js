@@ -31,7 +31,7 @@
     fragmentShader: `varying vec2 u;uniform sampler2D uLand,uPlot;uniform mediump sampler2DArray uGC;${G.NOISE}vec3 av(float i){return textureLod(uGC,vec3(.5,.5,i),9.).rgb;}
     void main(){vec2 q=(u-.5)*512.;vec4 L=texture2D(uLand,u);float mac=fb(q*.031),mid=fb(q*.13+7.),dry=smoothstep(.42,.68,mac*.7+mid*.3);vec3 cg=av(0.)*mix(vec3(.86,.98,.8),vec3(1.62,1.24,.98),dry)*(.72+.56*mid);
       cg=mix(cg,av(1.)*vec3(.8,.95,.62),smoothstep(.35,.8,L.a)*.5);float wm=smoothstep(1.5,.4,L.r);cg=mix(cg,av(0.)*vec3(.95,1.05,.7)*.85,wm*.6);
-      float code=texture2D(uPlot,u).r*255.;if(code>30.&&L.g>.6){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;vec3 r=av(4.);if(kind<1.5)cg=r*vec3(1.05,1.15,.8);else if(kind<2.5)cg=r*mix(vec3(.8,.98,.72),vec3(1.12,1.1,.82),rn)*(.8+.4*mid);else if(kind<3.5)cg=(r*.55+dot(r,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);}
+      float code=texture2D(uPlot,u).r*255.;if(code>30.&&L.g>.6){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;vec3 r=av(4.);if(kind<1.5)cg=r*vec3(1.45,1.5,.75);else if(kind<2.5)cg=r*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);else if(kind<3.5)cg=(r*.55+dot(r,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);}
       gl_FragColor=vec4(cg,1.);}` })); m.frustumCulled = false; sc.add(m); const o = r.getRenderTarget(); r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(o); U.uTint = { value: rt.texture }; };
 
   G.buildLand = (scene, low) => {
@@ -45,7 +45,9 @@
     vec2 rings(vec2 p,float t){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.35:2.3)+float(k)*7.3,c=floor(q),f=fract(q)-.5;float r=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5),a=fract(t*(1.1+.5*r)+r*17.);vec2 o=(vec2(fract(r*91.7),fract(r*47.3))-.5)*.4;f-=o;float d=length(f),w=d-a*.30;s+=f/max(d,.01)*sin(w*70.)*exp(-w*w*900.)*(1.-a)*step(d,.3);}return s;}
     vec2 wv(vec2 p){return texture2D(uWave,p).xy*2.-1.;}
     // look the mirrored scene up along the actual reflected ray, so ripples bend it the right way and paddies at any height still line up
-    vec4 mirror(vec3 P,vec3 R,float blur){vec3 sk=skyBase(R);if(uReflOn<.5){float tr=smoothstep(.015,.24,R.y+.05*sin(P.z*.21+sin(P.x*.13)*2.));return vec4(mix(sk*vec3(.17,.20,.11),sk,tr),0.);} /* no mirror pass: low rays meet the tree line, not the sky */vec4 q=uReflM*vec4(P+R*46.,1.);vec2 uv=q.xy/q.w;vec4 r=textureLod(uRefl,clamp(uv,.002,.998),blur);float in_=smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)))*step(0.,q.w);return vec4(mix(sk,r.rgb,in_),r.a*in_);}`;
+    vec4 mirror(vec3 P,vec3 R,float blur){vec3 sk=skyBase(R);if(uReflOn<.5){float tr=smoothstep(.015,.24,R.y+.05*sin(P.z*.21+sin(P.x*.13)*2.));return vec4(mix(sk*vec3(.17,.20,.11),sk,tr),0.);} /* no mirror pass: low rays meet the tree line, not the sky */vec4 q=uReflM*vec4(P+R*46.,1.);vec2 uv=q.xy/q.w;vec4 r=textureLod(uRefl,clamp(uv,.002,.998),blur);float in_=smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)))*step(0.,q.w);return vec4(mix(sk,r.rgb,in_),r.a*in_);}
+    // ripples too small to draw still tilt the surface every which way: the reflection smears up and down, hardly sideways. sg is the spread of those slopes
+    vec4 mirrorSoft(vec3 P,vec3 V,vec3 n,float sg,float blur){vec3 h=normalize(vec3(V.x,0.,V.z)+1e-4);vec4 a=vec4(0.);float w=0.;for(int i=0;i<7;i++){float k=(float(i)-3.)*.55,g=exp(-k*k*.5);vec3 m=normalize(n+h*(k*sg));float c=dot(m,V);g*=smoothstep(-.02,.12,c);vec3 R=reflect(-V,m);R.y=abs(R.y)+.004;a+=min(mirror(P,normalize(R),blur),vec4(9.))*g;w+=g;}return a/max(w,1e-3);}`;
 
     // ---------- terrain mesh: an even grid on the valley floor, growing rings outside ----------
     const M = low ? 256 : 384, step = S / M, pos = [], nor = [], e = 1.2, vn = (x, z) => { const r = Math.hypot(x, z), d = r > 250 ? 9 : e, a = G.h(x + d, z) - G.h(x - d, z), b = G.h(x, z + d) - G.h(x, z - d), l = 1 / Math.hypot(a, 2 * d, b); return [-a * l, 2 * d * l, -b * l]; };
@@ -85,13 +87,16 @@
         c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=smoothstep(.45,.0,vW.y)*.6;
         // cut banks: rain grooves down the face, bedding bands, a dark undercut below the turf
         {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01){vec4 k1=lay(2.,vec2(q.x+q.y,vW.y*2.2+q.x*.3),5.,mic,nM);float gv=fb(vec2(q.x*.9+q.y*.35,q.y*.9-q.x*.35)),gf=vn(q*3.1),bd=vn(vec2(vW.y*4.+mid*3.,mac*6.));
-          vec3 clay=mix(vec3(.088,.056,.031),vec3(.205,.137,.080),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
+          vec3 clay=mix(vec3(.088,.056,.031),vec3(.160,.112,.070),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
         float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.25,inn=smoothstep(.72,1.0,ed);
           vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
-          if(kind<1.5){float mudl=smoothstep(.55,.75,fb(q*.21+rn*40.));mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));if(kind>.5)fc=mix(fc,r.rgb*1.1,.22*smoothstep(60.,170.,dist));}
-          else if(kind<2.5){fc=r.rgb*mix(vec3(.8,.98,.72),vec3(1.12,1.1,.82),rn)*(.8+.4*mid);fn=nR;}
+          if(kind<1.5){float mudl=smoothstep(.55,.75,fb(q*.21+rn*40.));mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));// seedlings too far off to draw one by one: a green haze over the water, thin or drowned in places
+            float stand=smoothstep(.34,.60,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28)*(kind>.5?1.:.72);
+            float cov=stand*(1.-mudl*.6)*(kind>.5?.40:.22)*smoothstep(45.,120.,dist);
+            float weed=smoothstep(.60,.74,fb(q*.17+rn*77.))*smoothstep(.35,.6,vn(q*2.3))*.8;cov=max(cov,weed*.7);fc=mix(fc,mix(r.rgb*vec3(1.35,1.45,.80),vec3(.085,.125,.022),.4),cov);gWet*=1.-cov*.80;}
+          else if(kind<2.5){fc=r.rgb*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);fn=nR;float thin=smoothstep(.36,.24,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.085,.068,.040),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
           c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
@@ -104,8 +109,8 @@
         .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse*=gFarS;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=gOcc;')
         .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
-          vec4 rf=mirror(vW,R,1.+br*1.5);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.55;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.25+.13,0.,1.)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
+          vec4 rf=mirrorSoft(vW,V,n,.010+.030*br+.03*uRain,1.2+br*1.2);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.12+.035,0.,1.)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
@@ -116,15 +121,18 @@
       void main(){vec3 V=cameraPosition-vW;float d=length(V);V/=d;vec2 q=vW.xz,uv=q/${S}.+.5;bool in_=max(abs(q.x),abs(q.y))<255.;vec4 L=in_?texture2D(uLand,uv):vec4(-2.4,0.,0.,0.);float dep=max(-L.r,0.);
         // current runs along the bends; ripples ride on it, broken up by slick patches
         float dx=46.*.0095*cos(q.y*.0095)+22.*.021*cos(q.y*.021+1.3);vec2 fl=normalize(vec2(dx,1.)),sd=vec2(fl.y,-fl.x);float rx=q.x-(46.*sin(q.y*.0095)+22.*sin(q.y*.021+1.3));vec2 f=vec2(rx*.96,q.y*1.12);
-        float t=uTime;float sl=fb(vec2(rx*.05,q.y*.016-t*.02)+3.),sl2=fb(vec2(rx*.16,q.y*.045-t*.05)+9.);float ru=smoothstep(.36,.66,sl*.65+sl2*.35);
-        vec2 n1=wv(f*.052+vec2(.0,-t*.020)),n2=wv(f.yx*.131+vec2(t*.031,-t*.012)),n3=wv(f*.33+vec2(t*.05,-t*.07)),n4=wv(f.yx*.74-vec2(t*.09,t*.04));
-        float far=1./(1.+d*.006);vec2 g=n1*.055*(.4+ru)+n2*.075*(.3+ru)+(n3*.085+n4*.06*(1.+uRain*2.))*(.18+ru)*far*mix(1.,.38,smoothstep(.3,.85,V.y));g*=(.55+uRain*.5)*mix(.5,1.,smoothstep(.0,.7,dep));vec2 rn=vec2(0.);if(uRain>.5){rn=rings(q,t);g+=rn*.42*smoothstep(95.,25.,d);}
-        vec3 n=normalize(vec3(g.x*sd.x+g.y*fl.x,1.,g.x*sd.y+g.y*fl.y));vec3 R=reflect(-V,n);R.y=abs(R.y)+.006;R=normalize(R);float c1=max(dot(n,V),0.);float F=.02+.98*pow(1.-c1,5.);F=mix(F,F*.8+.02,ru*far);
-        vec4 rf=mirror(vW,R,.6+ru*2.2);float far_=in_?texture2D(uFar,uv).r:1.;vec4 cn=in_?texture2D(uCan,uv):vec4(0.);
+        float t=uTime;float sl=fb(vec2(rx*.045,q.y*.014-t*.018)+3.),sl2=fb(vec2(rx*.13,q.y*.036-t*.04)+9.);float ru=smoothstep(.34,.68,sl*.6+sl2*.4)*mix(.35,1.,smoothstep(.1,1.6,dep));
+        // slow boils and upwellings, then two sizes of wind ripple; whatever is too fine for the distance goes into the spread instead
+        vec2 n1=wv(f*.036+vec2(.0,-t*.014)),n2=wv(f.yx*.094+vec2(t*.022,-t*.010)),n3=wv(f*vec2(.21,.30)+vec2(t*.035,-t*.05)),n4=wv(f.yx*vec2(.80,.55)-vec2(t*.085,t*.04)),n5=wv(f*vec2(1.15,1.7)+vec2(t*.05,-t*.13));
+        float wn=.35+.65*ru,k3=exp(-d*.006),k4=exp(-d*.014),k5=exp(-d*.026);vec2 g=n1*.016+n2*.020*wn+n3*.044*wn*k3+n4*.056*wn*k4+n5*.066*wn*k5*(1.+uRain);vec2 rn=vec2(0.);if(uRain>.5){rn=rings(q,t);g+=rn*.42*smoothstep(95.,25.,d);}
+        float sg=(.012+.048*ru+.03*uRain)*sqrt(1.-.8*k4);
+        vec3 n=normalize(vec3(g.x*sd.x+g.y*fl.x,1.,g.x*sd.y+g.y*fl.y));vec3 R=reflect(-V,n);R.y=abs(R.y)+.006;R=normalize(R);float c1=max(dot(n,V),0.);float F=.02+.98*pow(1.-c1,5.)/(1.+9.*sg);
+        vec4 rf=mirrorSoft(vW,V,n,sg,1.4+sg*24.);float far_=in_?texture2D(uFar,uv).r:1.;vec4 cn=in_?texture2D(uCan,uv):vec4(0.);
         vec3 lt=uAmbL*1.25*(1.-.55*cn.r)+uSunL*max(uSun.y,.12)*1.15*mix(.45,1.,far_);
-        vec3 silt=uWater*mix(.74,.78,smoothstep(.2,2.4,dep))*(.74+.42*sl2+.12*n1.x+.07*(fb(q*.35+vec2(0.,-t*.05))-.5));vec2 ws=(n1*.7+n2*.45+n3*.15);silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*(.12+.22*ru),.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
-        float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,700.)*16.+pow(s,60.)*.55)*uGlow*(1.-rf.a)*far_;
-        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.12+.10,0.,1.))+sp;
+        // thick with silt: broad plumes of paler and greener water, lit through the faces of the ripples
+        float pl=fb(vec2(rx*.075,q.y*.02-t*.022)+31.),pf=fb(vec2(rx*.4+n2.x*.6,q.y*.11-t*.07));vec3 silt=uWater*mix(vec3(.62,.72,.60),vec3(.98,.90,.78),smoothstep(.3,.7,pl))*(.84+.30*pf);vec2 ws=n2*.35*wn+n3*.55*wn*k3+(n4+n5)*.5*wn*k4;silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*.30,.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
+        float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*uGlow*(1.-rf.a)*far_;}
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.10+.055,0.,1.))+sp;
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`

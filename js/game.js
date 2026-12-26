@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), { rand, pick, clamp, lerp, damp, smooth } = G, V3 = THREE.Vector3, A = G.audio, PI = Math.PI;
   const touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SHAKE = calm ? .15 : 1;
   if (touch) { document.body.classList.add('touch'); $('touch').hidden = false; }
-  const FILES = 19007937; // bytes of textures and meshes, for the loading bar
+  const FILES = 19937180; // bytes of textures and meshes, for the loading bar
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('doorgunner.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('doorgunner.' + k, JSON.stringify(v)); } catch { } } };
 
   // ---------- sorties ----------
@@ -45,7 +45,7 @@
   // set pieces
   let rig, cabin, gun, muzzle, title, wing, fleet, jet, intro;
   const build = () => {
-    G.buildWorld(scene, touch, renderer); G.initFx(scene, touch); G.initPost(renderer, touch);
+    G.buildWorld(scene, touch, renderer); G.initFx(scene, touch, renderer); G.initPost(renderer, touch);
     rig = new THREE.Group(); cabin = G.models.cabin(); gun = G.models.m60(); gun.rotation.order = 'YXZ'; rig.add(cabin, gun, G.casings); scene.add(rig); rig.visible = false;
     const fm = (i, r, g, b) => { const t = G.tex.flash.clone(); t.repeat.set(.5, .5); t.offset.set(i % 2 * .5, i < 2 ? .5 : 0); const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); m.color.setRGB(r, g, b); return m; };
     muzzle = new THREE.Group(); const front = [0, 1].map(i => new THREE.Mesh(new THREE.PlaneGeometry(.40, .40), fm(i, 5, 2.7, 1.0))), side = [2, 3].map(i => fm(i, 5, 2.6, .95)), sg = new THREE.PlaneGeometry(.50, .2).translate(.22, 0, 0).rotateY(PI / 2), s1 = new THREE.Mesh(sg, side[0]), s2 = new THREE.Mesh(sg, side[1]); s2.rotation.z = PI / 2; muzzle.add(...front, s1, s2); muzzle.userData.next = () => { const k = Math.random() < .5; front[0].visible = k; front[1].visible = !k; s1.material = side[k ? 0 : 1]; s2.material = side[k ? 1 : 0]; }; muzzle.position.copy(gun.userData.muzzle); gun.add(muzzle); muzzle.visible = false;
@@ -105,7 +105,7 @@
   const spot = (cx, cz, r0, r1, pred) => { for (let i = 0; i < 90; i++) { const a = rand(6.283), r = Math.sqrt(rand(r0 * r0, r1 * r1)), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (G.isOpen(x, z) && (i > 60 || G.cover(x, z) < .2) && (!pred || pred(x, z))) return [x, z]; } return null; };
   const addFoe = (type, x, z, o = {}) => { const m = new G.Man(type === 'rpg' ? 'rpg' : 'ak'); scene.add(m.g); const f = { type, pos: new V3(x, G.h(x, z), z), m, hp: type === 'aa' ? 3 : 1, state: 'rise', t: 0, vis: 0, ph: rand(6), yaw: rand(6.28), bursts: 0, ...o }; if (o.static) { f.state = 'aim'; f.vis = 1; f.t = rand(1.2, 3); f.kneel = !!o.boat || type === 'aa' ? type !== 'aa' : false; } foes.push(f); return f; };
   const muz = f => { f.m.g.updateMatrixWorld(true); return f.m.muzzle(tv2); };
-  const round = (from, heavy) => { const d = from.distanceTo(heli.p), p = (heavy ? .11 : .08) * (1 + S.n * .045) * clamp(1.35 - d / 190, .3, 1.1), hit = Math.random() < p, sp = heavy ? 200 : 165, t = d / sp, m = hit ? .8 : rand(3, 8), a = rand(6.28), to = new V3(heli.p.x + heli.v.x * t + (hit ? rand(-1, 1) : Math.cos(a) * m), heli.p.y + (hit ? rand(-1.4, .4) : Math.sin(a) * m), heli.p.z + heli.v.z * t + (hit ? rand(-1, 1) : rand(-m, m) * .5)); rounds.push({ p: from.clone(), v: to.sub(from).normalize().multiplyScalar(sp), t: 0, T: t, hit, heavy, from: { x: from.x, z: from.z } }); G.emit({ p: from, s0: heavy ? 2.2 : 1.3, s1: .5, life: .07, c0: '#ffe2a0', add: 1, hdr: 6 }); G.emit({ p: from, v: { x: 0, y: 1.2, z: 0 }, s0: .4, s1: 1.5, life: .6, c0: '#b5ab96', a: .25 }); };
+  const round = (from, heavy) => { const d = from.distanceTo(heli.p), p = (heavy ? .11 : .08) * (1 + S.n * .045) * clamp(1.35 - d / 190, .3, 1.1), hit = Math.random() < p, sp = heavy ? 200 : 165, t = d / sp, m = hit ? .8 : rand(3, 8), a = rand(6.28), to = new V3(heli.p.x + heli.v.x * t + (hit ? rand(-1, 1) : Math.cos(a) * m), heli.p.y + (hit ? rand(-1.4, .4) : Math.sin(a) * m), heli.p.z + heli.v.z * t + (hit ? rand(-1, 1) : rand(-m, m) * .5)); rounds.push({ p: from.clone(), v: to.sub(from).normalize().multiplyScalar(sp), t: 0, T: t, hit, heavy, from: { x: from.x, z: from.z } }); G.emit({ p: from, s0: heavy ? 3.4 : 2.1, s1: .9, life: .07, c0: '#ff9c3a', add: 1, hdr: 5, kind: 2 }); G.emit({ p: from, s0: heavy ? 1.3 : .75, s1: .3, life: .06, c0: '#fff0c0', add: 1, hdr: 16, kind: 2 }); G.emit({ p: from, v: { x: 0, y: 1.2, z: 0 }, s0: .35, s1: 1.7, life: .7, c0: '#9b9486', a: .16 }); };
   const updFoes = dt => { let n = 0; for (const f of foes) { const g = f.m.g, st = f.st || (f.st = { mode: 'run', ph: rand(6), kneel: false, el: 0, dt: 0 }); f.t -= f.state === 'dead' ? -dt : dt; f.mark = Math.max(0, (f.mark || 0) - dt);
       if (f.boat && f.state !== 'dead') { f.pos.set(f.boat.p.x + Math.cos(f.boat.yaw) * f.off, f.boat.g.position.y + .27, f.boat.p.z - Math.sin(f.boat.yaw) * f.off); }
       if (f.state === 'rise') { f.vis = Math.min(1, f.vis + dt * 2.2); if (f.vis >= 1) go(f); }
