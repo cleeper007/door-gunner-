@@ -45,7 +45,7 @@
     vol, get ready() { return !!ctx; },
     // fetch the tape with real byte progress
     async load(onP) { try { const own = await db(o => o.get('own')); if (own) { this.own = own.name; ownBlob = own; raw = await own.arrayBuffer(); startTape(); onP(1); return; } } catch { }
-      try { const r = await fetch('audio/theme.mp3'); if (!r.ok) throw 0; const total = 2185449, rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onP(Math.min(1, n / total)); } const u = new Uint8Array(n); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } raw = u.buffer; startTape(); } catch (e) { failed = true; if (ctx) fallback(); } onP(1); },
+      try { const r = await fetch('audio/theme.mp3'); if (!r.ok) throw 0; const total = 5283144, rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onP(Math.min(1, n / total)); } const u = new Uint8Array(n); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } raw = u.buffer; startTape(); } catch (e) { failed = true; if (ctx) fallback(); } onP(1); },
     own: '',
     // file = the player's own song, or nothing to go back to the built-in one
     async swap(file) { this.start(); if (file) { let b = null; try { b = await ctx.decodeAudioData(await file.arrayBuffer()); } catch { } if (b) { eject(); roll(b); } else await reel(file); failed = false; ownBlob = file; this.own = file.name; try { await db(o => o.put(file, 'own')); } catch { } } else { this.own = ''; ownBlob = null; try { await db(o => o.delete('own')); } catch { } eject(); await this.load(() => { }); } },
