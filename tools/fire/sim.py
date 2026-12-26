@@ -82,12 +82,12 @@ def confine(u, v, w, eps, dt, lim):
                 u[i, j, k] += .5 * (U[i, j, k] + U[i - 1, j, k]); v[i, j, k] += .5 * (V[i, j, k] + V[i, j - 1, k]); w[i, j, k] += .5 * (W[i, j, k] + W[i, j, k - 1])
 
 class Sim:
-    def __init__(s, nx, ny, nz, dx):
+    def __init__(s, nx, ny, nz, dx, line=False):
         s.n = (nx, ny, nz); s.dx = dx; z = lambda *a: np.zeros(a, F)
         s.u = z(nx + 1, ny, nz); s.v = z(nx, ny + 1, nz); s.w = z(nx, ny, nz + 1); s.T = z(nx, ny, nz); s.S = z(nx, ny, nz); s.F = z(nx, ny, nz); s.div = z(nx, ny, nz)
         e = [2 - 2 * np.cos(np.pi * np.arange(n) / n) for n in s.n]; L = e[0][:, None, None] + e[1][None, :, None] + e[2][None, None, :]; L[0, 0, 0] = 1; s.iL = (-1 / L).astype(F); s.iL[0, 0, 0] = 0
         g = lambda n: np.clip(np.minimum(np.arange(n), n - 1 - np.arange(n)) / (.07 * n), 0, 1)
-        top = np.clip((nz - 1 - np.arange(nz)) / (.10 * nz), 0, 1); s.damp = (g(nx)[:, None, None] * g(ny)[None, :, None] * top[None, None, :]).astype(F)
+        top = np.clip((nz - 1 - np.arange(nz)) / (.10 * nz), 0, 1); s.damp = ((np.ones(nx) if line else g(nx))[:, None, None] * g(ny)[None, :, None] * top[None, None, :]).astype(F)
     def project(s, dt):
         d = (np.diff(s.u, axis=0) + np.diff(s.v, axis=1) + np.diff(s.w, axis=2)) / 1. - s.div * s.dx
         p = idctn(dctn(d, type=2, workers=NT, norm='ortho') * s.iL, type=2, workers=NT, norm='ortho', overwrite_x=True)
@@ -126,11 +126,11 @@ def shade(sig, L, step):
     return tau
 
 @njit(parallel=True, fastmath=True)
-def march(sig, em, ill, U, W, x0, z0, wd, N, step):
+def march(sig, em, ill, U, W, x0, z0, wd, ht, N, step):
     """orthographic view along +y; x0, z0 lower corner and wd width of the frame, in cells"""
     nx, ny, nz = sig.shape; o = np.zeros((N, N, 5), np.float32)
     for r in prange(N):
-        z = z0 + (N - 1 - r + .5) / N * wd - .5
+        z = z0 + (N - 1 - r + .5) / N * ht - .5
         for c in range(N):
             x = x0 + (c + .5) / N * wd - .5
             if x < 0 or x > nx - 1.01 or z > nz - 1.01: continue
@@ -148,15 +148,18 @@ def march(sig, em, ill, U, W, x0, z0, wd, N, step):
             A = 1 - T; o[r, c, 0] = h; o[r, c, 1] = l; o[r, c, 2] = A; o[r, c, 3] = mu; o[r, c, 4] = mw
     return o
 
-def frame(s, crop, N, ks, ke, p=2.6, ss=2):
-    """crop: centre x, bottom z, width, in metres"""
-    dx = s.dx; sig = gaussian_filter(ks * s.S, .6); em = gaussian_filter(ke * np.maximum(s.T, 0) ** p, .6)
+def frame(s, crop, N, ks, ke, p=2.6, ss=2, asp=1., kf=0., edge=(.12, .34)):
+    """crop: centre x, bottom z, width, in metres; asp: width over height; kf: how solid the flame itself is.
+    A solid flame shows the folds of its near surface, a clear one only a blur of everything along the way."""
+    dx = s.dx
+    if kf: q = np.clip((s.T - edge[0]) / (edge[1] - edge[0]), 0, 1); q = q * q * (3 - 2 * q); sig = gaussian_filter(ks * s.S + kf * q, .45); em = gaussian_filter(kf * q * ke * np.maximum(s.T, 0) ** p, .45)
+    else: sig = gaussian_filter(ks * s.S, .6); em = gaussian_filter(ke * np.maximum(s.T, 0) ** p, .6)
     v = np.array([-.72, -.40, .56]); v /= np.linalg.norm(v); t = shade(sig, v, dx); ill = np.exp(-t)
     ill = .80 * ill + .20 * np.exp(-.28 * t)  # light that has bounced around inside
     U = .5 * (s.u[1:] + s.u[:-1]); W = .5 * (s.w[:, :, 1:] + s.w[:, :, :-1]); cx, z0, wd = crop
-    o = march(sig, em, ill.astype(F), U, W, (cx - wd / 2) / dx + s.n[0] / 2, z0 / dx, wd / dx, N * ss, dx)
+    o = march(sig, em, ill.astype(F), U, W, (cx - wd / 2) / dx + s.n[0] / 2, z0 / dx, wd / dx, wd / asp / dx, N * ss, dx)
     o = o.reshape(N, ss, N, ss, 5).mean((1, 3)); a = np.maximum(o[..., 2], 1e-4); g = np.maximum(a, .02)
-    return dict(heat=o[..., 0], light=o[..., 1] / a, alpha=o[..., 2], mx=o[..., 3] / (g + o[..., 0] * .2) / wd, my=o[..., 4] / (g + o[..., 0] * .2) / wd)
+    return dict(heat=o[..., 0], light=o[..., 1] / a, alpha=o[..., 2], mx=o[..., 3] / (g + o[..., 0] * .2) / wd, my=o[..., 4] / (g + o[..., 0] * .2) / wd * asp)
 
 def regrid(a, W, D, H, nc):
     """carry a sim over into a bigger box"""

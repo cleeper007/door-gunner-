@@ -45,7 +45,7 @@
   G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
-  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=vec3(1.,.70,.35)*(uFP[i].w*pow(d,-1.25)*w*w*max(dot(n,v/d)*(1.-wrap)+wrap,0.)*.3183);}return s;}
+  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.15):vec3(1.,.70,.35))*(uFP[i].w*pow(d,-1.25)*w*w*max(dot(n,v/d)*(1.-wrap)+wrap,0.)*.3183);}return s;}
   vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.80,.52)*.7)*uFP[i].w*(pow(a,k)*.012+pow(a,k*.12)*.0007);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };

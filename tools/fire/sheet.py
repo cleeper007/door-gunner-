@@ -4,13 +4,13 @@ Colour channels in a WebP share their detail, which smears fire into smoke, so n
 import sys, os, json, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
-tex, mod = sys.argv[1:3]; TIME = dict(boom=(3.9, 1.55), napalm=(4.8, 1.4), burst=(2.9, 1.6), flame=(3.2, 1.)); mf = mod + '/fx.json'; meta = json.load(open(mf)) if os.path.exists(mf) else {}  # keep the effects not being rebuilt
+tex, mod = sys.argv[1:3]; TIME = dict(boom=(3.9, 1.55), napalm=(4.8, 1.4), burst=(2.9, 1.6), flame=(3.6, 1.)); mf = mod + '/fx.json'; meta = json.load(open(mf)) if os.path.exists(mf) else {}  # keep the effects not being rebuilt
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def grid(a, c): return np.vstack([np.hstack([a[r * 8 + k] for k in range(8)]) for r in range(8)]) if a.shape[1] == c else grid(a.reshape(64, c, a.shape[1] // c, c, a.shape[1] // c).mean((2, 4)), c)
 for arg in sys.argv[3:]:
     name, f = arg.split('='); d = np.load(f); h, l, a, mx, my = [d[k].astype(np.float32) for k in ('heat', 'light', 'alpha', 'mx', 'my')]; n = h.shape[1]
     if n < 256: h, l, a, mx, my = [np.stack([zoom(q, 256 / n, order=1) for q in v]) for v in (h, l, a, mx, my)]; n = 256
-    y = 1 - (np.arange(n) + .5) / n; x = (np.arange(n) + .5) / n; e = ss(0, .05, x) * ss(0, .05, 1 - x); up = ss(1., .72, y) if name == 'flame' else ss(1., .93, y); w = (up[:, None] * e[None]).astype(np.float32); h *= w; a *= w
+    y = 1 - (np.arange(n) + .5) / n; x = (np.arange(n) + .5) / n; e = ss(0, .05, x) * ss(0, .05, 1 - x); up = ss(1., .86, y) if name == 'flame' else ss(1., .93, y); w = (up[:, None] * e[None]).astype(np.float32); h *= w; a *= w
     L, ex = TIME[name]; T = L * (np.arange(65) / 63) ** ex if name != 'flame' else L * np.arange(65) / 64; dt = np.diff(T)[:, None, None]
     for i in range(64):
         k = a[i] + .3 * np.minimum(h[i], 1) + 1e-4
