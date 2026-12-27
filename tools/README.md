@@ -1,0 +1,59 @@
+# Tools
+
+None of this is loaded by the game, except `js/dev.js`, which only loads when you ask for it.
+
+## Dev panel: tune the game by hand
+
+Put `?dev` on the end of the game's address. It works on a phone too.
+
+- **Time**: freeze it, step one frame, slow it down.
+- **Go to**: any sortie, the film, or clear the sortie you are in.
+- **Camera**: fly with W A S D, Q and E, and drag to look. On a phone there are buttons. *Copy this view for the studio* gives a job you can paste into `studio.js run`.
+- **Set off at the crosshair**: shells, fuel, air bursts, napalm, flares, a squad.
+- **Easier testing**: no damage, no overheating, napalm always ready.
+- **Light**: every number behind the current light. *Copy these settings* gives the line to paste into `G.moods` in `js/world.js`.
+
+The backquote key hides and shows it. The mouse is not captured while the panel is loaded, so the gun aims where the pointer is.
+
+To run the game from your own computer: `python3 -m http.server 8000` in this folder, then open `http://localhost:8000/?dev`.
+
+## Studio: pictures, tests and clips without a person
+
+`tools/studio/studio.js` keeps the game loaded in four hidden browsers, so a picture takes seconds. It reloads when a file changes, starts itself when needed and closes after 40 idle minutes. Run it with no arguments for the full list of words.
+
+    node tools/studio/studio.js run out "sortie:2,skip:4,shot:river" "free:night,cam:valley:-20/28/20/-60/0/60/54"
+    node tools/studio/studio.js run out "sortie:1,skip:2,strip:still:6"             flicker, with numbers
+    node tools/studio/studio.js run out "sortie:1,fire,clip:burst:3"                a short film
+    node tools/studio/studio.js run out "touch,sortie:1,press:Fire,page:phone"      the phone layout
+    node tools/studio/studio.js look                                                compare with the saved pictures
+    node tools/studio/studio.js look --save                                         accept how it looks now
+    node tools/studio/studio.js play --sorties 1,2 --runs 4 --skill .6              how hard is it
+    node tools/studio/studio.js stop
+
+**Look book.** `book.txt` lists the pictures, `book/` holds the accepted ones. `look` prints how much each has changed and puts a before, now and difference strip in `shots/look`.
+
+**Playtest bot.** It leads its targets, wobbles, takes time to notice people and minds the barrel. `--skill` goes from 0 (first go) to 1 (very good). It can see men through leaves, so read its numbers against each other rather than as what a person would score.
+
+## Preflight
+
+    node tools/check.js            scripts that do not parse, missing files, unused files, a wrong loading bar
+    node tools/check.js --fix      also corrects the loading bar
+    node tools/check.js --play     also flies all five sorties and lists any error
+
+## Bakers: these make the art
+
+| Folder | Makes | Needs |
+| --- | --- | --- |
+| `sky/` | `tex/sky_*.webp`: scattering, volumetric clouds, cirrus | a C compiler, Python with numpy and Pillow |
+| `smoke/` | `tex/smoke.webp`: four lit smoke puffs | a C compiler, Pillow |
+| `leaves/` | `tex/fol_*.webp` and `models/fol.json`: leaves, boughs, bark | Python with `bpy` and `opencv-python-headless` |
+| `fire/` | the explosion and fire sheets, `models/fx.json` | Python, see each file |
+| `crew/` | the men | its own README |
+| `ui/`, `voice/` | map, lettering, radio voices | Python, see each file |
+
+Sky, for example:
+
+    gcc -O3 -march=native -ffast-math -fopenmp tools/sky/sky.c -o /tmp/sky -lm
+    /tmp/sky haze /tmp/a.f32 960 420 1 140 18 60        a quick look at one part of the sky
+    python3 tools/sky/bake.py /tmp/sky tex haze         the real thing, about two minutes for each sky
+    node tools/check.js --fix

@@ -9,7 +9,7 @@
     uSky: { value: null }, uSkyK: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: C(0) }, uGlow: { value: 1 }, uDisc: { value: .997 }, uCloud: { value: .4 }, uCloudLit: { value: C(0) }, uCloudDark: { value: C(0) }, uStars: { value: 0 },
     uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] }
   };
-  // light levels are in the same units as the rendered skies (tools/bl/sky.c): sunL = sunlight, hemS / hemG = light from above / below
+  // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
   G.moods = {
     dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.12, stars: 0, rain: 0 },
     haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.0, stars: 0, rain: 0 },
@@ -30,7 +30,7 @@
   float fgN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fgH(i),fgH(i+vec2(1,0)),f.x),mix(fgH(i+vec2(0,1)),fgH(i+vec2(1,1)),f.x),f.y);}
   vec3 airFog(vec3 c,vec3 dir,float d){float f=exp(-uFogDen*uFogDen*d*d);float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
     float m=uMist*6.5/abs(dy)*abs(exp(-y1/6.5)-exp(-y0/6.5));vec2 w=(cameraPosition+dir*d).xz;m*=.3+1.5*smoothstep(.3,.75,fgN(w*.015+uTime*.02)*.65+fgN(w*.047-uTime*.03)*.35);
-    f*=exp(-m*smoothstep(6.,40.,d));return mix(c,skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*.6,dir.z)),4.2),(1.-f)*.98);}`;
+    f*=exp(-m*smoothstep(6.,40.,d));return mix(c,skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*.6,dir.z)),6.4),(1.-f)*.98);}`;
   const CH = THREE.ShaderChunk;
   CH.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
   CH.fog_vertex = '#ifdef USE_FOG\nvFogV = mvPosition.xyz;\n#endif';
@@ -58,7 +58,10 @@
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
       fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
-      void main(){vec3 d=normalize(vD);vec3 c=skyBase(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
+      // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them
+      vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=vec3(0.);
+        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;m+=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,3.).rgb;}m*=.1;vec3 e=abs(c-m);c=mix(m,c,smoothstep(.008,.030,max(e.r,max(e.g,e.b))));c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
+      void main(){vec3 d=normalize(vD);vec3 c=skyFine(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
         if(uStars>0.&&d.y>0.)for(int i=0;i<2;i++){float k=i<1?95.:210.;vec2 g=vec2(atan(d.z,d.x)*k*.9,asin(d.y)*k),id=floor(g);float r=h21(id+float(i)*17.);vec2 j=vec2(h21(id+3.),h21(id+9.))*.6+.2;float st=step(.955,r)*smoothstep(i<1?.13:.2,.0,length((fract(g)-j)*vec2(max(cos(asin(d.y)),.2),1.)));c+=st*.30*(.35+1.5*pow(h21(id+5.),4.))*(.8+.2*sin(uTime*3.+r*900.))*smoothstep(.03,.35,d.y)*smoothstep(.075,.03,lum)*mix(vec3(1.,.9,.78),vec3(.8,.9,1.),h21(id+7.));}
         float disc=smoothstep(uDisc-.00004,uDisc+.00004,s)*step(uDisc,.99999);
         if(uStars>0.){vec3 mx=normalize(cross(vec3(0.,1.,0.),uSun)),my=cross(uSun,mx);vec2 q=vec2(dot(d,mx),dot(d,my))/.014;c=mix(c,vec3(.9,.95,1.)*(.95-.38*smoothstep(.42,.62,fb(q*1.6+4.))),disc);c+=vec3(.5,.65,.9)*(pow(max(s,0.),900.)*.35+pow(max(s,0.),60.)*.035);}

@@ -1,0 +1,37 @@
+# Door Gunner
+
+A browser game: you are the door gunner on a Huey over Vietnam in 1968. Plain scripts and three.js, no build step. `index.html` is the whole page, and GitHub Pages serves `main` as it is.
+
+## Use these tools before writing your own
+
+Everything is in `tools/`, and `tools/README.md` has the details. Node with Playwright and Chromium is enough for all of these. The studio starts itself.
+
+| To | Run |
+| --- | --- |
+| See what a change looks like | `node tools/studio/studio.js run OUTDIR "sortie:1,skip:3,shot:name" "free:haze,cam:river:-20/28/20/-60/0/60/54"` |
+| Check nothing else changed by accident | `node tools/studio/studio.js look`, and `look --save` once the change is wanted |
+| Check for flicker | the studio word `strip:NAME:6` |
+| Click through menus or the phone layout | the studio words `page`, `press`, `drag`, `key`, `touch` |
+| Measure difficulty | `node tools/studio/studio.js play --runs 4 --skill .6` |
+| Film a clip | the studio word `clip:NAME:4` |
+| Check before publishing | `node tools/check.js --fix`, then `node tools/check.js --play` |
+| Tune light by hand | open the game with `?dev` on the end of the address |
+
+Run the studio with no arguments for the full list of words. Add a line to `tools/studio/book.txt` when you build something worth guarding.
+
+- Drawing runs on the CPU here, about a second a frame, so frame rate measured in this container means nothing.
+- Split pictures across several jobs in one `run`. Four are taken at once. Keep any one job under about eight pictures.
+- Look at the pictures. Passing checks do not mean it looks right.
+
+## Where things are
+
+- `js/util.js` maths, file loading, the list of textures. `js/land.js` terrain, river, paddies, reflections. `js/flora.js` every plant. `js/world.js` light moods, sky, haze, rain. `js/models.js` aircraft, gun, props. `js/men.js` soldiers. `js/fx.js` smoke, explosions, tracers, picture finish. `js/audio.js` sound. `js/intro.js` opening film. `js/game.js` rules, HUD, menus. `js/dev.js` the dev panel, loaded only with `?dev`.
+- `tex/` and `models/` are baked by the scripts in `tools/`. Change the script and bake again; do not paint over the result.
+- `G` is the shared object. `G.debug` exposes the running game to the tools.
+
+## House rules
+
+- When a file in `tex/` or `models/` changes, run `node tools/check.js --fix`, or the loading bar will be wrong.
+- Every material goes through `G.mat(material, hook)`, which adds the shared light and haze. Colours are linear and brighter than 1 until the last pass.
+- Phones matter: keep the `touch` and low power paths working.
+- Words on screen are short and plain, with no em dashes.

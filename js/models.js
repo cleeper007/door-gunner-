@@ -96,13 +96,27 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
 }`)
       .replace('#include <opaque_fragment>', 'if(!(dot(outgoingLight,vec3(1.))<60.))outgoingLight=diffuseColor.rgb*.25;outgoingLight=clamp(outgoingLight,0.,6.);\n#include <opaque_fragment>'); };
   doorLit.key = 'door';
-  const baked = (k, o = {}) => mats['b_' + k] || (() => { const c = G.tex[k + '_c'], r = G.tex[k + '_r'], n = o.n ? G.tex[k + '_n'] : null; for (const t of [c, r, n]) if (t) t.channel = 0; r.wrapS = r.wrapT = c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; return mats['b_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: c, aoMap: r, roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1, normalMap: n, color: k === 'arms' ? new THREE.Color(1.0, .86, .62) : new THREE.Color(1, 1, 1), normalScale: new THREE.Vector2(o.n || 1, o.n || 1), envMapIntensity: o.env || 1, side: k === 'arms' ? THREE.DoubleSide : THREE.FrontSide }), doorLit); })();
+  // the gun: worn steel should answer the sky, so bare metal reflects more than the paint and rubber beside it
+  const gunLit = s => { doorLit(s); s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+    {float mt=smoothstep(.25,.75,metalnessFactor);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33)))*vec3(.98,1.,1.04),.55*mt)*mix(1.25,2.5,mt);roughnessFactor=clamp(roughnessFactor*mix(1.,.80,mt),.18,1.);}`); }; gunLit.key = 'doorgun';
+  // the gloves: grey leather that has gone brown with oil, darker where fingers press together, with creases at the joints and a stitched seam round each tip
+  const armsLit = s => { doorLit(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vOb;
+    float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}`).replace('#include <map_fragment>', `#include <map_fragment>
+    {float ax=abs(vOb.x),w=gn(vOb.xy*160.),leath=smoothstep(-.004,.006,(diffuseColor.r-diffuseColor.g)+.002);float fz=smoothstep(.405,.392,vOb.z)*smoothstep(.108,.094,ax)*step(vOb.y,.098);
+      float g=1.;g*=1.-.62*exp(-pow((vOb.y-.0108)/.0021,2.));g*=1.-.62*exp(-pow((vOb.y-.0346)/.0021,2.));g*=1.-.62*exp(-pow((vOb.y-.0574)/.0024,2.));
+      float cr=0.;for(int i=0;i<3;i++){float c=.0665+float(i)*.0046+(w-.5)*.0030+.0016*sin(vOb.y*260.);cr+=exp(-pow((ax-c)/.00055,2.))*(.7-.2*float(i))*smoothstep(.25,.6,gn(vec2(vOb.y*420.,float(i)*7.)));}
+      float sx=.0535+(w-.5)*.0010,sm=exp(-pow((ax-sx)/.00065,2.)),st=smoothstep(.2,.5,abs(fract(vOb.y*520.)-.5)*2.);
+      vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.33));c=mix(c,l*vec3(1.05,1.01,.90),leath*.55);c*=mix(.80,1.18,gn(vOb.xy*70.+vOb.z*90.))*mix(1.,mix(.86,1.12,gn(vOb.xy*900.)),.6);
+      c=mix(c,c*g*(1.-.55*min(cr,1.))*(1.-.50*sm)+l*vec3(.55,.50,.40)*sm*st*.55,fz);diffuseColor.rgb=c;}`); }; armsLit.key = 'doorarms';
+  const baked = (k, o = {}) => mats['b_' + k] || (() => { const c = G.tex[k + '_c'], r = G.tex[k + '_r'], n = o.n ? G.tex[k + '_n'] : null; for (const t of [c, r, n]) if (t) t.channel = 0; r.wrapS = r.wrapT = c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; return mats['b_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: c, aoMap: r, roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1, normalMap: n, color: k === 'arms' ? new THREE.Color(1.0, .86, .62) : new THREE.Color(1, 1, 1), normalScale: new THREE.Vector2(o.n || 1, o.n || 1), envMapIntensity: o.env || 1, side: k === 'arms' ? THREE.DoubleSide : THREE.FrontSide }), k === 'gun' ? gunLit : k === 'arms' ? armsLit : doorLit); })();
   const part = (k, o) => { const m = new THREE.Mesh(G.sculpt[k], baked(k, o)); m.frustumCulled = false; return m; };
   G.models.cabin = () => { const g = new THREE.Group(); g.add(part('cabin'));
     const rotor = G.models.blades(7.2, .36, .42);  rotor.position.set(-.3, 1.75, 1.2); g.add(rotor); g.userData.rotor = rotor; return g; };
 
   // ---------- the door gun on its mount (origin at the pintle pivot, barrel along -Z) ----------
-  G.models.m60 = () => { const g = new THREE.Group(); g.add(part('gun'), part('arms', { n: .8, env: .8 }));
+  G.models.m60 = () => { const g = new THREE.Group(); g.add(part('gun', { env: 1.25 }), part('arms', { n: 1.1, env: .9 }));
     const lab = G.canvas(256, 128, c => { c.fillStyle = '#c9ab3a'; c.font = '700 34px "Saira Stencil One",sans-serif'; c.fillText('220 CARTRIDGES', 8, 40); c.fillText('7.62 MM LINKED', 8, 80); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { c.globalAlpha = Math.random() * .7; c.beginPath(); c.arc(Math.random() * 256, Math.random() * 128, Math.random() * 2.6, 0, 7); c.fill(); } }), lm = new THREE.Mesh(new THREE.PlaneGeometry(.082, .041), G.mat(new THREE.MeshStandardMaterial({ map: lab, transparent: true, roughness: .7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }), doorLit)); lm.position.set(-.222, -.151, .1262); g.add(lm);
     const hot = new THREE.Mesh(new THREE.CylinderGeometry(.0186, .0186, .40, 20, 1, true).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a08, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); hot.position.set(0, .066, -.45); g.add(hot);
     const N = 26, belt = new THREE.InstancedMesh(G.sculpt.round, baked('round', { env: 1.25 }), N); belt.frustumCulled = false; g.add(belt);
