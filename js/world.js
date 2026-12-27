@@ -12,9 +12,9 @@
   // light levels are in the same units as the rendered skies (tools/bl/sky.c): sunL = sunlight, hemS / hemG = light from above / below
   G.moods = {
     dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.12, stars: 0, rain: 0 },
-    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: .92, stars: 0, rain: 0 },
+    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.0, stars: 0, rain: 0 },
     monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, amb: .75, water: '#6a5b3c', exp: 1.18, stars: 0, rain: 1 },
-    night: { sky: 'night', skyK: [.055, .085, .130], sun: [.35, .42, -.9], disc: .8, sunL: [.31, .40, .52], hemS: [.066, .090, .125], hemG: [.028, .034, .036], ray: .2, mist: .005, csh: .35, den: .0014, glow: .10, amb: .2, water: '#3b4238', exp: 1.62, sat: .66, stars: 1, rain: 0 },
+    night: { sky: 'night', skyK: [.055, .085, .130], sun: [.35, .42, -.9], disc: .8, sunL: [.25, .34, .47], hemS: [.052, .074, .108], hemG: [.022, .028, .032], ray: .2, mist: .005, csh: .35, den: .0014, glow: .10, amb: .2, water: '#3b4238', exp: 1.5, sat: .62, stars: 1, rain: 0 },
     dawn: { sky: 'dawn', skyK: [.92, .82, .90], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.08, stars: 0, rain: 0 }
   };
 
@@ -45,8 +45,8 @@
   G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
-  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.15):vec3(1.,.70,.35))*(uFP[i].w*pow(d,-1.25)*w*w*max(dot(n,v/d)*(1.-wrap)+wrap,0.)*.3183);}return s;}
-  vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.80,.52)*.7)*uFP[i].w*(pow(a,k)*.012+pow(a,k*.12)*.0007);}return s;}`;
+  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*pow(d,-1.25)*w*w*max(dot(n,v/d)*(1.-wrap)+wrap,0.)*.3183);}return s;}
+  vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.022+pow(a,k*.5)*.0014+pow(a,k*.10)*.00022);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };
 

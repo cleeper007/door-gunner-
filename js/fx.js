@@ -67,7 +67,7 @@
     const lights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 130, 1.7); scene.add(l); return { l, t: 0, T: 1, i: 0 }; }); let li = 0;
     G.flashLight = (p, i, T, c = 0xffa050) => { const o = lights[li = (li + 1) % 3]; o.l.position.set(p.x, p.y, p.z); o.l.color.set(c); o.t = o.T = T; o.i = i; if (i > 1000) { pm.material.uniforms.uFl.value.set(p.x, p.y, p.z, 0); fl.t = fl.T = T * 1.6; fl.i = i * .15; fl.c.set(c); } }; const fl = { t: 0, T: 1, i: 0, c: new THREE.Color() }, glow = { k: 0, x: 0, y: 0, z: 0 };
     // illumination flares that hang over the valley on night sorties
-    const flares = [0, 1].map(() => { const l = new THREE.PointLight(0xffd9a0, 0, 260, 1.25); scene.add(l); return { l, on: false, t: 0 }; });
+    const flares = [0, 1].map(() => { const l = new THREE.PointLight(0xffe6c4, 0, 260, 1.25); scene.add(l); return { l, on: false, t: 0 }; });
     G.dropFlare = (x, z) => { const f = flares.find(f => !f.on) || flares[0]; f.on = true; f.t = 0; f.l.position.set(x, 78, z); };
     G.killFlares = () => flares.forEach((f, i) => { f.on = false; f.l.intensity = 0; U.uFP.value[i].w = 0; });
     G.flaresUp = () => flares.filter(f => f.on).length;
@@ -163,8 +163,8 @@
       void main(){vec2 c=vU-.5;float r=dot(c*vec2(min(uAsp,1.4),1.),c*vec2(min(uAsp,1.4),1.));vec2 ca=c*r*.0008;vec3 m=texture2D(t,vU).rgb,x=vec3(texture2D(t,vU+ca).r,m.g,texture2D(t,vU-ca).b);
         vec3 nb=(tm(texture2D(t,vU+vec2(px.x,0.)).rgb)+tm(texture2D(t,vU-vec2(px.x,0.)).rgb)+tm(texture2D(t,vU+vec2(0.,px.y)).rgb)+tm(texture2D(t,vU-vec2(0.,px.y)).rgb))*.25;x*=1.+clamp((dot(tm(m)-nb,vec3(.333)))*1.1,-.09,.09);
         x+=(texture2D(b0,vU).rgb*.36+texture2D(b1,vU).rgb*.30+texture2D(b2,vU).rgb*.28)*uBloom;x=aces(x*uExp*1.32);
-        x=pow(x,vec3(.4545));float l=dot(x,vec3(.3,.59,.11));float hot=smoothstep(.10,.42,x.r-x.b)*smoothstep(-.02,.10,x.r-x.g)*uNt;x=mix(vec3(l),x,mix(uSat,1.12,hot)-uLow*.5);{float nk=uNt*smoothstep(.62,.14,l)*(1.-hot);x=mix(x,l*vec3(.80,.97,1.16),nk*.72)*(1.-.06*nk);}x=mix(x,x*x*(3.-2.*x),.22);x=mix(x*vec3(.97,1.01,1.03),x*vec3(1.025,1.,.97),smoothstep(.15,.75,l))+vec3(.008,.008,.006);
-        x*=1.-smoothstep(.16,.72,r)*.32;x=mix(x,vec3(.5,.04,.015),smoothstep(.26,.62,r)*uHurt);
+        x=pow(x,vec3(.4545));float l=dot(x,vec3(.3,.59,.11));float hot=smoothstep(.10,.42,x.r-x.b)*smoothstep(-.02,.10,x.r-x.g)*smoothstep(.66,.92,x.r)*uNt;x=mix(vec3(l),x,mix(uSat,1.12,hot)-uLow*.5);{float nk=uNt*smoothstep(.62,.14,l)*(1.-hot);x=mix(x,l*vec3(.80,.97,1.16),nk*.72)*(1.-.06*nk);}x=mix(x,x*x*(3.-2.*x),.22);x=mix(x*vec3(.97,1.01,1.03),x*vec3(1.025,1.,.97),smoothstep(.15,.75,l))+vec3(.008,.008,.006);
+        x*=1.-smoothstep(.16,.72,r)*.26;x=mix(x,vec3(.5,.04,.015),smoothstep(.26,.62,r)*uHurt);
         x+=(h(vU*vec2(913.,517.)+fract(uTime*7.3)*31.)-.5)*.026;gl_FragColor=vec4(x,1.);}`);
     const pass = (m, rt) => { tri.material = m; renderer.setRenderTarget(rt); renderer.render(sc, cam); }, sv = new V3();
     G.post = { comp, bloom: true, ao: !low, rays: true, size(w, h) { main.setSize(w, h); G.reflect.size(w, h); lit.setSize(w, h); const S = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); b.forEach((t, i) => S(t, [4, 4, 8, 8, 20, 20][i])); r.forEach(t => S(t, 4)); ao.forEach(t => S(t, 2)); bright.uniforms.px.value.set(1 / w, 1 / h); comp.uniforms.px.value.set(1 / w, 1 / h); aoM.uniforms.px.value.set(2 / w, 2 / h); comp.uniforms.uAsp.value = mask.uniforms.uAsp.value = w / h; DU.uRes.value.set(w, h); },
