@@ -22,6 +22,7 @@ Everything is in `tools/`, and `tools/README.md` has the details. Node with Play
 Run the studio with no arguments for the full list of words. Add a line to `tools/studio/book.txt` when you build something worth guarding.
 
 - Drawing runs on the CPU here, about a second a frame, so frame rate measured in this container means nothing.
+- Filming is slow: a five second 1280x720 clip took fifteen minutes. Two or three seconds at the normal size is plenty to judge motion.
 - Split pictures across several jobs in one `run`. Four are taken at once. Keep any one job under about eight pictures.
 - A mistake in shader code draws a black picture. The studio prints `SHADER ERROR` with the line. Never put a `//` comment inside a one-line shader string: it swallows the rest.
 - Look at the pictures. Passing checks do not mean it looks right.
