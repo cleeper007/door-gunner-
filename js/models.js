@@ -31,9 +31,12 @@
         diffuseColor.rgb*=(.86+.28*tone)*(.76+.48*mott);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.3+vec3(.010,.011,.006),smoothstep(.40,.95,vOn.y)*smoothstep(.3,.75,mott));
         float aft=step(x,-3.3)*step(-.45,y),fj=abs(fract(x/.86+.5)-.5)*.86,str=abs(y-.62-(x+4.)*.035),seam=max(1.-smoothstep(.004,.004+fx*1.2,fj),(1.-smoothstep(.004,.004+max(fwidth(str),.001)*1.2,str))*step(x,-3.4))*aft;
         float rvt=(1.-smoothstep(.007,.012,length(vec2(fj-.030,(fract(y*15.)-.5)/15.))))*aft;diffuseColor.rgb*=1.-.36*seam*fine;diffuseColor.rgb*=1.+.60*rvt*fine;
-        float drip=smoothstep(.56,.92,vs(vec2(x*17.+vO.z*7.,y*1.3)))*smoothstep(1.55,.3,y);diffuseColor.rgb*=1.-.34*drip;
+        float drip=smoothstep(.56,.92,vs(vec2(x*17.+vO.z*7.,y*1.3)))*smoothstep(1.55,.3,y)*smoothstep(.80,.96,abs(vOn.z));/* only down the flat sides: wrapped round the tail they read as wood grain */diffuseColor.rgb*=1.-.34*drip;
         float soot=clamp(smoothstep(-2.9,-3.9,x)*smoothstep(-7.9,-4.4,x)*smoothstep(.55,1.15,y)*(.45+.9*vs(vec2(x*2.2,y*9.+vO.z*6.))),0.,.88);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.010,.009,.008),soot);roughnessFactor=mix(roughnessFactor,.9,soot);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.120,.075,.042),.40*smoothstep(-.30,-.85,y)*(.4+.9*mott));}
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.120,.075,.042),.26*smoothstep(-.30,-.85,y)*(.4+.9*mott));
+        // the belly: grimy, in its own shade, split into plates with hatches and streaked back from the drains
+        float und=smoothstep(.30,.80,-vOn.y),bf=abs(fract(x/.58)-.5)*.58,bs=min(bf,min(abs(abs(vO.z)-.34),abs(vO.z))),hat=step(.72,hs(floor(vec2(x/.58,vO.z/.34)+7.)))*(1.-smoothstep(.10,.11+fx,bf>0.?abs(fract(x/.58+.5)-.5)*.58:0.))*(1.-smoothstep(.09,.10+fx,abs(abs(vO.z)-.17))),oil=smoothstep(.50,.85,vs(vec2(x*1.3,vO.z*13.)));
+        diffuseColor.rgb*=1.-und*(.42+.30*(1.-smoothstep(.006,.006+fx*1.3,bs))*fine+.34*hat+.30*oil);}
       gGl=0.;gIn=vec3(0.);if(vO.x>1.20){float side=smoothstep(.55,.72,abs(vO.z)),gl=step(roughnessFactor,.13),near=clamp(1.5-length(vViewPosition)*.02,0.,1.);vec2 p=vO.xy;
         vec3 paint=vec3(.072,.078,.040);
         // chin windows
