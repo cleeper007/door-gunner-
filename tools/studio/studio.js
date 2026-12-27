@@ -5,6 +5,8 @@
    When a file in js/, css/, models/, tex/ or index.html changes, the warm pages reload on their own before the next shot.
 
      node tools/studio/studio.js run OUTDIR job [job ...]      take pictures. Jobs run side by side, one per warm page
+     node tools/studio/studio.js run OUTDIR job ... --sheet [--cols 2] [--wide 960]    the same, and lays them all out on OUTDIR/sheet.png
+     node tools/studio/studio.js sheet OUT.png a.png b.png@x/y/w/h ...    lay out any pictures; @x/y/w/h zooms in on part of one
      node tools/studio/studio.js look [--save] [--only WORD]    the look book: retakes the pictures in book.txt and compares them with the saved ones
      node tools/studio/studio.js play [--sorties 1,2,3] [--runs 4] [--skill .6]    a bot flies the sorties and reports how hard they are
      node tools/studio/studio.js stop                           close the browsers
@@ -84,7 +86,9 @@ async function serve() {
   let stamp = 1; const pool = [];
   const load = async (s, touch = false, query = '') => {
     if (s.ctx) await s.ctx.close(); if (!s.b) s.b = await launch(); const b = s.b; s.stamp = stamp; s.log = []; s.used = false; s.touch = touch; s.ctx = await b.newContext({ viewport: touch ? { width: 844, height: 390 } : { width: W0, height: H0 }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch }); const p = s.p = await s.ctx.newPage(); p.setDefaultTimeout(600000);
-    p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|deprecated/.test(m.text())) s.log.push(m.type() + ': ' + m.text().slice(0, 500)); }); p.on('pageerror', e => s.log.push('PAGE ERROR ' + e.message)); await p.addInitScript(hook);
+    p.on('console', m => { const t = m.text(); if (!['error', 'warning'].includes(m.type()) || /GPU stall|deprecated/.test(t)) return;
+      if (/Shader Error|ERROR: 0:/.test(t)) { const what = [...new Set(t.match(/ERROR: 0:\d+:[^\n]*/g) || [])].slice(0, 3), at = (t.match(/^> \d+:.*$/m) || [''])[0].trim(); s.log.unshift('SHADER ERROR ' + (what.join('\n      ') || t.slice(0, 300)) + (at ? '\n      the line: ' + at.slice(0, 700) : '')); return; }
+      s.log.push(m.type() + ': ' + t.slice(0, 500)); }); p.on('pageerror', e => s.log.push('PAGE ERROR ' + e.message)); await p.addInitScript(hook);
     s.query = query; await p.goto(`http://localhost:${PORT + 1}/${query}`); await p.waitForFunction(() => window.G && G.ready, null, { polling: 200, timeout: 120000 }); await p.evaluate(() => { window.__man = true; return new Promise(r => setTimeout(r, 300)); }); await p.evaluate(() => { window.__now = performance.now() + 1e5; });
   };
   const fresh = s => { s.busy = true; return s.ready = load(s).catch(e => { s.log.push('LOAD FAILED ' + e.message); s.stamp = 0; }).then(() => { s.busy = false; }); };
@@ -94,6 +98,8 @@ async function serve() {
   for (const d of ['js', 'css', 'models', 'tex', '.']) if (fs.existsSync(path.join(ROOT, d))) fs.watch(path.join(ROOT, d), (e, f) => { if (d !== '.' || f === 'index.html') poke(); });
   let idle = Date.now(); setInterval(() => { if (!pool.some(s => s.busy) && Date.now() - idle > 24e5) Promise.all(pool.map(s => s.b && s.b.close())).finally(() => process.exit(0)); }, 60000);
   const save = (f, u) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); };
+  // the same complaint a thousand times is one complaint
+  const tally = L => { const c = new Map(); for (const x of L) c.set(x, (c.get(x) || 0) + 1); return [...c].slice(0, 12).map(([x, n]) => n > 1 ? `${x}  (${n} times)` : x); };
   const steps = async (s, out, job) => {
     const say = [], t0 = Date.now(), f = n => path.join(out, n + '.png'), num = v => v.split('/').map(Number); let p = s.p; s.used = true;
     for (const w of job.split(',')) { const i = w.indexOf(':'), k = i < 0 ? w : w.slice(0, i), v = i < 0 ? '' : w.slice(i + 1), [n, ...r] = v.split(':');
@@ -121,7 +127,7 @@ async function serve() {
       else if (k === 'drag') { const [a, b, c, d] = num(v); await p.mouse.move(a, b); await p.mouse.down(); await p.mouse.move((a + c) / 2, (b + d) / 2); await p.mouse.move(c, d); await p.mouse.up(); await p.evaluate(() => __skip(.1)); }
       else if (k === 'key') { await p.keyboard.down(n); await p.evaluate(t => __skip(t), +r[0] || .1); await p.keyboard.up(n); await p.evaluate(() => __skip(.05)); }
       else if (k === 'page') { fs.mkdirSync(out, { recursive: true }); await p.evaluate(() => __fr(33.3)); await p.screenshot({ path: f(n) }); } else if (k) say.push('unknown word ' + k); }
-    return `${job.slice(0, 60)}  ${((Date.now() - t0) / 1000).toFixed(1)}s\n` + [...say, ...s.log].map(x => '   ' + x).join('\n');
+    return `${job.slice(0, 60)}  ${((Date.now() - t0) / 1000).toFixed(1)}s\n` + [...say, ...tally(s.log)].map(x => '   ' + x).join('\n');
   };
   const take = async () => { for (;;) { const s = pool.find(s => !s.busy); if (s) { s.busy = true; if (s.stamp !== stamp || s.used) { await load(s).catch(e => s.log.push('LOAD FAILED ' + e.message)); } return s; } await new Promise(r => setTimeout(r, 100)); } };
   const desk = http.createServer((q, r) => { let d = ''; q.on('data', c => d += c).on('end', async () => { if (q.url === '/stop') { desk.close(); files.close(); files.closeAllConnections(); r.end('Stopped.'); await Promise.all(pool.map(s => s.b && s.b.close())); process.exit(0); } const { out, jobs, book } = JSON.parse(d); idle = Date.now();
@@ -129,16 +135,23 @@ async function serve() {
       const R = await Promise.all(jobs.map(async j => { const s = await take(); try { return await steps(s, out, j); } catch (e) { return j + '  FAILED ' + e.message.slice(0, 600) + '\n' + s.log.join('\n'); } finally { fresh(s); } })); r.end(R.join('\n') + '\n'); }); }); desk.setTimeout(0).listen(PORT, () => console.log(`studio on ${PORT}, showing ${ROOT}`));
 }
 
-const [, , cmd, ...rest] = process.argv, words = rest.filter((x, i) => !x.startsWith('--') && !((rest[i - 1] || '').startsWith('--') && rest[i - 1] !== '--save'));
+const [, , cmd, ...rest] = process.argv, words = rest.filter((x, i) => !x.startsWith('--') && !((rest[i - 1] || '').startsWith('--') && !['--save', '--sheet'].includes(rest[i - 1])));
 const ask = (what, body, tries = 0) => new Promise((ok, no) => { const q = http.request({ port: PORT, method: 'POST', path: '/' + what, timeout: 0 }, r => { let d = ''; r.setEncoding('utf8').on('data', c => d += c).on('end', () => ok(d)); }); q.on('error', no); q.end(body ? JSON.stringify(body) : ''); });
 const call = async body => { // start the studio if nobody is home
   try { return await ask('run', body); } catch (e) { if (e.code !== 'ECONNREFUSED') throw e; }
   const log = path.join(require('os').tmpdir(), 'door-gunner-studio.log'), fd = fs.openSync(log, 'w'); console.log('Starting the studio, its log is ' + log); require('child_process').spawn(process.execPath, [__filename, 'serve', '--port', PORT, '--root', ROOT, '--pages', arg('pages', 4), '--size', arg('size', '960x540')], { detached: true, stdio: ['ignore', fd, fd] }).unref();
   for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); try { return await ask('run', body); } catch (e) { if (e.code !== 'ECONNREFUSED') throw e; } } throw new Error('It did not start. ' + fs.readFileSync(log, 'utf8').slice(0, 800)); };
+// many pictures on one: name.png, or name.png@x/y/w/h for a close-up of part of it
+const sheet = async (to, files, cols, wide) => { const b = await require('playwright').chromium.launch(), p = await b.newPage(); const L = files.map(f => { const [n, r] = f.split('@'); return { name: path.basename(n).replace(/\.\w+$/, ''), url: `data:image/${path.extname(n).slice(1).replace('jpg', 'jpeg')};base64,` + fs.readFileSync(n, 'base64'), r: r && r.split('/').map(Number) }; });
+  const u = await p.evaluate(async ([L, cols, wide]) => { const I = await Promise.all(L.map(l => new Promise((k, no) => { const i = new Image(); i.onload = () => k(i); i.onerror = no; i.src = l.url; }))); let x = 0, y = 0, row = 0; const at = I.map((im, i) => { const r = L[i].r || [0, 0, im.width, im.height], h = Math.round(wide * r[3] / r[2]); if (x === cols) { x = 0; y += row; row = 0; } const o = [r, x++ * wide, y, h]; row = Math.max(row, h); return o; });
+    const c = document.createElement('canvas'); c.width = wide * Math.min(cols, L.length); c.height = y + row; const k = c.getContext('2d'); k.fillStyle = '#000'; k.fillRect(0, 0, c.width, c.height); k.imageSmoothingQuality = 'high'; k.font = '14px sans-serif'; at.forEach(([r, X, Y, h], i) => { k.drawImage(I[i], ...r, X, Y, wide, h); k.fillStyle = '#000a'; k.fillRect(X, Y, k.measureText(L[i].name).width + 10, 20); k.fillStyle = '#ff0'; k.fillText(L[i].name, X + 5, Y + 15); }); return c.toDataURL(); }, [L, cols, wide]);
+  fs.writeFileSync(to, Buffer.from(u.split(',')[1], 'base64')); await b.close(); return to; };
 (async () => {
   if (cmd === 'serve') return serve();
+  if (cmd === 'sheet' && words.length > 1) return console.log(await sheet(path.resolve(words[0]), words.slice(1), +arg('cols', 2), +arg('wide', 960)));
   if (cmd === 'stop') return console.log(await ask('stop').catch(() => 'It was not running.'));
-  if (cmd === 'run' && words.length > 1) return console.log(await call({ out: path.resolve(words[0]), jobs: words.slice(1) }));
+  if (cmd === 'run' && words.length > 1) { const out = path.resolve(words[0]), jobs = words.slice(1), said = await call({ out, jobs }); console.log(said); if (/SHADER ERROR|FAILED|PAGE ERROR/.test(said)) process.exitCode = 1;
+    if (rest.includes('--sheet')) { const L = jobs.flatMap(j => [...j.matchAll(/(?:^|,)(?:cam|shot|aim|page|shimmer|at:[\d.]+):([\w-]+)/g)].map(m => path.join(out, m[1] + '.png'))).filter(f => fs.existsSync(f)); if (L.length) console.log('All together: ' + await sheet(path.join(out, 'sheet.png'), L, +arg('cols', 2), +arg('wide', 960))); } return; }
   if (cmd === 'look') { const only = arg('only', ''), jobs = fs.readFileSync(path.join(__dirname, 'book.txt'), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && l.includes(only)), out = path.join(ROOT, 'shots/look'); const said = await call({ out, jobs, book: rest.includes('--save') ? 'save' : 'check' }); console.log(said); if (/FAILED|ERROR/.test(said)) { process.exitCode = 1; return console.log('Something went wrong, see above.'); } return console.log(rest.includes('--save') ? 'Saved in tools/studio/book. Commit it so the next session compares with these.' : 'Pictures are in shots/look. Anything that changed has a NAME_compare.webp beside it. If you like the change: look --save'); }
   if (cmd === 'play') { const runs = +arg('runs', 4), skill = +arg('skill', .6), S = arg('sorties', '1,2,3,4,5').split(',').map(Number), jobs = S.flatMap(n => Array.from({ length: Math.ceil(runs / 2) }, (_, i) => `play:${n}:${Math.min(2, runs - i * 2)}:${skill}:${i * 2}`)), text = await call({ out: ROOT, jobs }), all = [...text.matchAll(/PLAY (\{.*\})/g)].map(m => JSON.parse(m[1])), av = (L, f) => L.length ? L.reduce((a, x) => a + f(x), 0) / L.length : 0, pad = (v, n) => String(v).padStart(n);
     console.log(`Bot skill ${skill}, ${runs} runs a sortie, each starting with a whole ship.\n\nsortie   won  seconds  hull left  lowest  kills  accuracy  jams  grenades  napalm  damage from`);

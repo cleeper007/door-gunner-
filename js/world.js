@@ -25,13 +25,14 @@
   float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return s;}`;
   // the sky dome is a baked picture; haze takes its colour from the blurred horizon of that same picture, so far hills melt into it
   const SKYFN = 'vec3 skyBase(vec3 d){return skyTex(d,0.)+uFlash*vec3(.5,.55,.65);}';
+  // haze lies low: the peaks stand up out of it and their feet are lost (airFog, below)
   const FOGLIB = G.FOGLIB = `uniform vec3 uSkyK;uniform float uFogDen,uMist;uniform sampler2D uSky;
   vec3 skyTex(vec3 d,float lod){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,0.0005,1.),.588235)),lod).rgb;return c*c*6.*uSkyK;}
   float fgH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float fgN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fgH(i),fgH(i+vec2(1,0)),f.x),mix(fgH(i+vec2(0,1)),fgH(i+vec2(1,1)),f.x),f.y);}
-  vec3 airFog(vec3 c,vec3 dir,float d){float f=exp(-uFogDen*uFogDen*d*d);float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
+  vec3 airFog(vec3 c,vec3 dir,float d){float hy=smoothstep(35.,210.,cameraPosition.y+dir.y*d),f=exp(-uFogDen*uFogDen*d*d*(1.-.66*hy));float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
     float m=uMist*6.5/abs(dy)*abs(exp(-y1/6.5)-exp(-y0/6.5));vec2 w=(cameraPosition+dir*d).xz;m*=.3+1.5*smoothstep(.3,.75,fgN(w*.015+uTime*.02)*.65+fgN(w*.047-uTime*.03)*.35);
-    f*=exp(-m*smoothstep(6.,40.,d));return mix(c,skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*.6,dir.z)),6.4),(1.-f)*.98);}`;
+    f*=exp(-m*smoothstep(6.,40.,d));return mix(c,skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*mix(.6,.95,hy),dir.z)),6.4),(1.-f)*.98);}`;
   const CH = THREE.ShaderChunk;
   CH.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
   CH.fog_vertex = '#ifdef USE_FOG\nvFogV = mvPosition.xyz;\n#endif';
