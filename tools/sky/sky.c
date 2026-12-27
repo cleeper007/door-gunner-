@@ -54,22 +54,41 @@ static void airInit(void){ MS=3.996e-3f*M.turb; MA=.44e-3f*M.turb; for(int j=0;j
   for(int j=0;j<32;j++)for(int i=0;i<32;i++){ float r=RG+.01f+(RT-RG-.02f)*j/31,ms=i/31.f*2-1; V s=v(sqrtf(fmaxf(0,1-ms*ms)),ms,0),L2=v(0,0,0),F=v(0,0,0); int N=8; for(int a=0;a<N;a++)for(int b=0;b<N;b++){ float ct=1-2*(a+.5f)/N,ph=2*PI*(b+.5f)/N,st=sqrtf(1-ct*ct); V d=v(st*cosf(ph),ct,st*sinf(ph)); V o=v(0,r,0); float mu=ct,t=toShell(r,mu,RT),g=toGround(r,mu); if(g>0)t=g; V T=v(1,1,1); for(int k=0;k<20;k++){ float dt=t/20; V p=add(o,mul(d,(k+.5f)*dt)); float R=sqrtf(dot(p,p)),m=dot(p,s)/R; V sr,e;float sm; med(R-RG,&sr,&sm,&e); V A=vexp(mul(e,-dt)),Ts=trans(R,m); V sc=v(sr.x+sm,sr.y+sm,sr.z+sm); V q=v((1-A.x)/e.x,(1-A.y)/e.y,(1-A.z)/e.z); L2=add(L2,mul(v(T.x*sc.x*Ts.x*q.x,T.y*sc.y*Ts.y*q.y,T.z*sc.z*Ts.z*q.z),1/(4*PI))); F=add(F,v(T.x*sc.x*q.x,T.y*sc.y*q.y,T.z*sc.z*q.z)); T=had(T,A); } if(g>0){ V p=add(o,mul(d,t)); float m=dot(p,s)/RG; if(m>0)L2=add(L2,mul(had(T,trans(RG+.001f,m)),.18f*m/PI)); } } L2=mul(L2,1.f/(N*N)); F=mul(F,1.f/(N*N)); MSL[j][i]=v(L2.x/(1-F.x),L2.y/(1-F.y),L2.z/(1-F.z)); } }
 /* ---------- clouds ---------- */
 static float cover(float x,float z){ float a=fbm2(x*.085f+M.seed,z*.085f-M.seed,100,3)*1.5f+fbm2(x*.32f+M.seed*3,z*.32f,140,3)*.75f; return cl(ss(-.42f,.46f,a+(M.cov-.5f)*1.05f),0,1); }
-#define CM 1536
-static float *Cov; static void covInit(void){ Cov=malloc(CM*CM*4);
-  #pragma omp parallel for
-  for(int j=0;j<CM;j++)for(int i=0;i<CM;i++)Cov[j*CM+i]=cover((i-CM/2)*.12f,(j-CM/2)*.12f); }
-static inline float covAt(float x,float z){ x=x/.12f+CM/2;z=z/.12f+CM/2; if(x<0||z<0||x>=CM-1||z>=CM-1)return 0; int i=x,j=z; float f=x-i,g=z-j; return (Cov[j*CM+i]*(1-f)+Cov[j*CM+i+1]*f)*(1-g)+(Cov[(j+1)*CM+i]*(1-f)+Cov[(j+1)*CM+i+1]*f)*g; }
-static inline float dens(V p,float h,int fine){ if(h<M.base||h>M.top)return 0; float c=covAt(p.x,p.z); if(c<.02f)return 0; float H=(h-M.base)/((M.top-M.base)*mixf(.22f,1.f,c*c)); if(H>1)return 0;
-  float prof=ss(0,.07f,H)*powf(cl(1-H,0,1),.55f); float x=p.x+h*.35f,b=tex(Tb,NB,x/5.2f,h/4.6f,p.z/5.2f); float s=cl(remap(b,1-c*prof*.94f,1,0,1),0,1); if(s<=0)return 0; if(!fine)return s*1.0f;
-  // billows on the crowns, torn wisps at the foot
-  float w1=tex(Td,ND,p.z/2.6f,h/2.6f,x/2.6f)-.5f,w2=tex(Tb,NB,p.z/3.1f+.3f,h/3.1f,x/3.1f)-.5f; float d=tex(Td,ND,x/1.25f+w1*.30f,h/1.25f,p.z/1.25f+w2*.30f); float e=mixf(1-d,d,ss(.03f,.22f,H)); s=cl(remap(s,e*M.rag*(1.25f-.5f*s),1,0,1),0,1); if(s<=0)return 0;
-  if(fine>1&&s<.62f){ float d2=tex(Td,ND,x/.41f+w2*.4f,h/.41f,p.z/.41f+w1*.4f),d3=tex(Td,ND,x/.135f,h/.135f,p.z/.135f); float q=mixf(1-d2,d2,ss(.03f,.2f,H))*.62f+d3*.38f; s=cl(remap(s,q*.30f*(1-s*1.5f),1,0,1),0,1); } return cl(s*1.9f,0,1); }
-static V clouds(V d,unsigned *sd,float*al,float*dist){ float mu=d.y,t0=toShell(RG+.06f,mu,RG+M.base),t1=toShell(RG+.06f,mu,RG+M.top); if(mu<.001f||t0>85)return *al=0,*dist=0,v(0,0,0); if(t1>110)t1=110; float c=dot(d,Sun); V o=v(0,RG+.06f,0),L=v(0,0,0); float T=1,w=0,dd=0;
-  V sunC=mul(trans(RG+1.6f,Sun.y),1.f),sky=air(v(0,RG+1.5f,0),v(0,1,0),-1,0,16),side=air(v(0,RG+1.5f,0),nrm(v(-Sun.x,.35f,-Sun.z)),-1,0,16); V amb=add(mul(sky,.45f),mul(side,.55f)); V bounce=mul(sunC,.045f*fmaxf(Sun.y,.05f));
-  float t=t0+rnd(sd)*.05f; int empt=0; while(t<t1&&T>.004f){ float ds=fmaxf(.022f,t*.0032f); V p=add(o,mul(d,t)); float h=sqrtf(dot(p,p))-RG; V q=v(p.x,h,p.z); float a=dens(q,h,0); if(a<=0){ t+=ds*3.2f; empt=1; continue; } if(empt){ t-=ds*2.4f; empt=0; p=add(o,mul(d,t)); h=sqrtf(dot(p,p))-RG; q=v(p.x,h,p.z); }
-    a=dens(q,h,t<26?2:1); if(a>.003f){ float sg=a*M.sig,tau=0,l=.030f,x=l*rnd(sd); for(int i=0;i<8;i++){ V s=add(q,mul(Sun,x)); tau+=dens(s,s.y,i<3?1:0)*l*M.sig; l*=1.62f; x+=l; }
-      float cv=covAt(q.x,q.z),H=(h-M.base)/((M.top-M.base)*mixf(.22f,1.f,cv*cv)); float ph=0,A=1,B=1,G=1; for(int i=0;i<4;i++){ ph+=B*(hg(c,.78f*G)*.62f+hg(c,-.22f*G)*.38f)*expf(-tau*A); A*=.36f;B*=.62f;G*=.55f; }
-      float up=.30f+.70f*ss(0,.75f,H),dn=1-.75f*ss(0,.5f,H),oc=expf(-a*2.2f)*.55f+.45f; V S=add(mul(sunC,ph*1.35f),add(mul(amb,up*oc*.62f),mul(bounce,dn*oc*2.2f))); float tr=expf(-sg*ds); L=add(L,mul(S,T*(1-tr))); float k=T*(1-tr); dd+=t*k; w+=k; T*=tr; } t+=ds; }
+/* Cumulus built the way it grows: turrets on a flat base, bulges on the turrets, bulges on the bulges. Ten of them are kept as distance volumes and scattered about, then roughened with noise while marching. */
+#define NPR 10
+#define GX 176
+#define GY 128
+#define BAND .16f
+#define CELLS 200
+typedef struct { float x, z, s, v, c, n, y; int p; } Puff;
+static float *Pr[NPR], PTop[NPR]; static Puff *Pf; static int NPf, *Cl[CELLS*CELLS], Cn[CELLS*CELLS];
+static void blob(float*G,V c,float r){ if(sqrtf(c.x*c.x+c.z*c.z)+r>1.64f)return; float k=GX/3.6f; int x0=(c.x+1.8f-r-BAND)*k,x1=(c.x+1.8f+r+BAND)*k+1,y0=(c.y+.2f-r-BAND)*k,y1=(c.y+.2f+r+BAND)*k+1,z0=(c.z+1.8f-r-BAND)*k,z1=(c.z+1.8f+r+BAND)*k+1; if(x0<0)x0=0;if(y0<0)y0=0;if(z0<0)z0=0;if(x1>GX-1)x1=GX-1;if(y1>GY-1)y1=GY-1;if(z1>GX-1)z1=GX-1;
+  for(int z=z0;z<=z1;z++)for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){ float X=x/k-1.8f-c.x,Y=y/k-.2f-c.y,Z=z/k-1.8f-c.z,d=sqrtf(X*X+Y*Y+Z*Z)-r,*g=&G[(z*GY+y)*GX+x]; if(d<*g)*g=d; } }
+static V dirUp(unsigned*s,float lo){ float y=mixf(lo,1,rnd(s)),a=rnd(s)*6.2832f,q=sqrtf(fmaxf(0,1-y*y)); return v(cosf(a)*q,y,sinf(a)*q); }
+static void grow(int i){ unsigned s=hsh(i*977+(unsigned)(M.seed*10)); float*G=Pr[i]=malloc(GX*GY*GX*4); for(int k=0;k<GX*GY*GX;k++)G[k]=BAND; int nt=5+rnd(&s)*6; float tall=.55f+rnd(&s)*.75f; PTop[i]=0;
+  for(int t=0;t<nt;t++){ float a=rnd(&s)*6.2832f,q=powf(rnd(&s),.6f)*.92f; float r=mixf(.46f,.24f,q)*(.8f+rnd(&s)*.45f); V c=v(cosf(a)*q,r*.35f,sinf(a)*q); int st=1+(int)((1-q)*tall*3.4f*(.5f+rnd(&s)));
+    for(int j=0;j<st;j++){ if(c.y+r*1.35f>1.95f)break; blob(G,c,r); if(c.y+r*1.3f>PTop[i])PTop[i]=c.y+r*1.3f; int n1=20; for(int m=0;m<n1;m++){ V d=dirUp(&s,-.35f); float r1=r*(.24f+.26f*rnd(&s)); V c1=add(c,mul(d,r*(.80f+.22f*rnd(&s)))); if(c1.y<r1*.2f)continue; blob(G,c1,r1); int n2=11; for(int e=0;e<n2;e++){ V d2=nrm(add(dirUp(&s,-.3f),mul(d,.9f))); float r2=r1*(.24f+.28f*rnd(&s)); V c2=add(c1,mul(d2,r1*(.82f+.24f*rnd(&s)))); if(c2.y>0)blob(G,c2,r2); } }
+      c=add(c,v((rnd(&s)-.5f)*r*.7f,r*(.75f+.35f*rnd(&s)),(rnd(&s)-.5f)*r*.7f)); r*=.68f+.24f*rnd(&s); } } }
+static void covInit(void){
+  #pragma omp parallel for schedule(dynamic)
+  for(int i=0;i<NPR;i++)grow(i);
+  Pf=malloc(sizeof(Puff)*40000); unsigned s=hsh(4242+(unsigned)(M.seed*100)); float H=(M.top-M.base)*.50f; for(int i=0;i<CELLS*CELLS;i++)Cl[i]=malloc(12*sizeof(int));
+  for(float z=-95;z<95;z+=1.35f)for(float x=-95;x<95;x+=1.35f){ float X=x+rnd(&s)*1.35f,Z=z+rnd(&s)*1.35f,c=cover(X,Z),q=rnd(&s),r=rnd(&s); if(q>c*.62f)continue; { V to=nrm(v(X,(M.base+M.top)*.45f,Z)); if(dot(to,Sun)>(Sun.y<.2f?.89f:.984f))continue; } /* the sun stays clear: a small cloud across it burns into a blob */ Puff f; f.x=X;f.z=Z; f.s=H*(.24f+1.0f*powf(r,1.5f)*c); f.s=fminf(f.s,.06f+sqrtf(X*X+Z*Z)*.13f); /* nothing hangs right overhead like a lid */ f.v=.72f+.55f*rnd(&s); float a=rnd(&s)*6.2832f; f.c=cosf(a);f.n=sinf(a); f.p=rnd(&s)*NPR; f.y=M.base+(rnd(&s)-.5f)*.10f; if(NPf>=40000)break; float R=f.s*1.75f; int full=0,i0=X-R+CELLS/2,i1=X+R+CELLS/2,j0=Z-R+CELLS/2,j1=Z+R+CELLS/2; for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++)if(i>=0&&j>=0&&i<CELLS&&j<CELLS&&Cn[j*CELLS+i]>11)full=1; if(full)continue; for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++)if(i>=0&&j>=0&&i<CELLS&&j<CELLS)Cl[j*CELLS+i][Cn[j*CELLS+i]++]=NPf; Pf[NPf++]=f; } }
+/* how far to the nearest cloud skin, in km, and how high up its cloud we are */
+static inline float skin(V p,float h,float*Hf,float*Sf){ int i=floorf(p.x+CELLS/2),j=floorf(p.z+CELLS/2); if(i<0||j<0||i>=CELLS||j>=CELLS)return .3f; int n=Cn[j*CELLS+i]; float m=.3f; for(int e=0;e<n;e++){ const Puff*f=&Pf[Cl[j*CELLS+i][e]]; float x=(p.x-f->x)/f->s,z=(p.z-f->z)/f->s,y=(h-f->y)/(f->s*f->v); if(y<-.18f||y>PTop[f->p]+.1f)continue; float k=GX/3.6f,X=(x*f->c+z*f->n+1.8f)*k,Z=(-x*f->n+z*f->c+1.8f)*k,Y=(y+.2f)*k; if(X<0||Z<0||Y<0||X>=GX-1||Z>=GX-1||Y>=GY-1)continue; int a=X,b=Y,c=Z; float u=X-a,w=Y-b,t=Z-c; const float*G=Pr[f->p]+(c*GY+b)*GX+a,*Q=G+GY*GX; float d=((G[0]*(1-u)+G[1]*u)*(1-w)+(G[GX]*(1-u)+G[GX+1]*u)*w)*(1-t)+((Q[0]*(1-u)+Q[1]*u)*(1-w)+(Q[GX]*(1-u)+Q[GX+1]*u)*w)*t; d*=f->s*fminf(1,f->v);
+    float fl=(f->y-h)+.02f*f->s; if(fl>d)d=fl; if(d<m){ m=d; *Hf=cl(y/PTop[f->p],0,1); *Sf=f->s*fminf(1,f->v); } } return m; }
+static inline float dens(V p,float h,int fine,float*Hf,float*gap){ float H=0,big=1,d=skin(p,h,&H,&big); if(Hf)*Hf=H; if(gap)*gap=d; if(d>.15f)return 0; if(!fine)return ss(.03f,-.10f,d);
+  float x=p.x+h*.3f,w1=tex(Tb,NB,p.z/3.1f+.3f,h/3.1f,x/3.1f)-.5f,n1=tex(Td,ND,x/1.3f,h/1.3f+w1*.2f,p.z/1.3f)-.5f; float up=ss(.02f,.16f,H); // billows on the crowns, torn wisps at the foot
+  float r=n1*mixf(-.10f,.13f,up)+w1*.10f; if(fine>1){ float n2=tex(Td,ND,x/.40f+w1*.4f,h/.40f,p.z/.40f)-.5f; r+=n2*mixf(-.06f,.085f,up)+(tex(Td,ND,x/.155f+n2*.3f,h/.155f,p.z/.155f)-.5f)*.040f; if(fine>2)r+=(tex(Td,ND,x/.055f,h/.055f+n2*.4f,p.z/.055f)-.5f)*.016f; }
+  float k=cl(big*.72f,.04f,1); r*=k; // small clouds have small lumps
+  float live=ss(-.13f,.10f,w1+(H-.40f)*.22f); // crowns that are still boiling have hard edges, flanks that are drying out go to gauze
+  float a=cl((r-d)/(mixf(.17f,.028f,live)*mixf(k,1,.25f)),0,1); return a*mixf(.30f,1,live*a); }
+static V clouds(V d,unsigned *sd,float*al,float*dist){ float mu=d.y,t0=toShell(RG+.06f,mu,RG+M.base-.1f),t1=toShell(RG+.06f,mu,RG+M.top+1.2f); if(mu<.001f||t0>85)return *al=0,*dist=0,v(0,0,0); if(t1>110)t1=110; float c=dot(d,Sun); V o=v(0,RG+.06f,0),L=v(0,0,0); float T=1,w=0,dd=0;
+  V sunC=mul(trans(RG+1.6f,Sun.y),1.f),sky=air(v(0,RG+1.5f,0),v(0,1,0),-1,0,16),side=air(v(0,RG+1.5f,0),nrm(v(-Sun.x,.35f,-Sun.z)),-1,0,16); V amb=add(mul(sky,.50f),mul(side,.50f)); V bounce=mul(sunC,.045f*fmaxf(Sun.y,.05f));
+  float t=t0+rnd(sd)*.03f; while(t<t1&&T>.004f){ float ds=fmaxf(.012f,t*.0022f); V p=add(o,mul(d,t)); float h=sqrtf(dot(p,p))-RG,H,g; V q=v(p.x,h,p.z); float a=dens(q,h,t<9?3:t<30?2:1,&H,&g); if(a<=.002f){ t+=fmaxf(ds,(g-.13f)*.9f)*(.85f+.3f*rnd(sd)); continue; }
+    { float sg=a*M.sig,tau=0,l=.022f,x=l*rnd(sd); for(int i=0;i<9;i++){ V s=add(q,mul(Sun,x)); tau+=dens(s,s.y,i<3?(t<14?2:1):i<5?1:0,0,0)*l*M.sig; l*=1.55f; x+=l; }
+      float ph=0,A=1,B=1,G=1; for(int i=0;i<4;i++){ ph+=B*(hg(c,.78f*G)*.62f+hg(c,-.22f*G)*.38f)*expf(-tau*A); A*=.30f;B*=.58f;G*=.55f; }
+      float up=.34f+.66f*ss(0,.7f,H),dn=1-.75f*ss(0,.5f,H),oc=expf(-a*1.6f)*.5f+.5f; V S=add(mul(sunC,ph*1.55f),add(mul(amb,up*oc*.60f),mul(bounce,dn*oc*2.2f))); float tr=expf(-sg*ds); L=add(L,mul(S,T*(1-tr))); float k=T*(1-tr); dd+=t*k; w+=k; T*=tr; } t+=ds; }
   *al=1-T; *dist=w>0?dd/w:0; return L; }
 static float cirrus(V d,float*dist){ if(M.cir<=0||d.y<.01f)return 0; float t=toShell(RG,d.y,RG+8.5f); *dist=t; float x=d.x*t,z=d.z*t; float wx=fbm2(x*.03f+M.seed*2,z*.03f,200,4)*9,wz=fbm2(x*.03f,z*.03f+M.seed,220,4)*9; float a=.7f+M.seed*.31f,u=(x+wx)*cosf(a)+(z+wz)*sinf(a),q=-(x+wx)*sinf(a)+(z+wz)*cosf(a); float m=ss(-.16f,.42f,fbm2(x*.030f-M.seed,z*.030f+4,240,4)+(M.cir-.5f)*.55f); if(m<=0)return 0;
   q+=fbm2(u*.05f,q*.05f,280,4)*5; float f=fbm2(u*.035f,q*.30f,260,8)*1.35f+.5f,g=fbm2(u*.22f+fbm2(u*.4f,q*.4f,290,3)*.5f,q*2.1f,300,5)*.9f+.5f,h=fbm2(x*.35f,z*.35f,310,6)+.5f; return cl(m*(.72f*ss(.22f,1.1f,f)*(.45f+.75f*g)+.28f*m*ss(.3f,.9f,h)),0,1)*.62f; }

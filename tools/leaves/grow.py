@@ -81,16 +81,42 @@ def spray(kind, seed):
         if keep(e, .02): m.rod(curve(c, d, r * 1.4, u(-.5, .5, 3)), .0016, .0007, BARKC, 3)
     return m
 def frond(seed, dead=False):
-    """coconut frond seen from above, 1 wide and 2 long: narrow hanging leaflets off a pale midrib"""
-    R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); X = .5; p = np.stack([X + .012 * np.sin(np.linspace(0, 2.4, 40) + seed), np.linspace(0, 1.93, 40), np.zeros(40)], 1); m.rod(p, .0145, .003, (.24, .21, .085) if not dead else (.23, .16, .09), 6); n = 84
-    for i in range(n):
-        t = .13 + .865 * (i / (n - 1)); P, D = along(p, min(t, .999)); l = .50 * np.sin(np.pi * np.clip(.20 + .80 * t, 0, 1) ** 1.05) ** .55 * (1 - .22 * t) * (1.0 if t < .93 else .8)
-        for e in (-1, 1):
-            if R.random() < .025: continue
-            k = u(.88, 1.06); d = A(e * 1., .52 + .75 * t + u(-.12, .12), u(-.25, .12)); y = R.random(); c = np.array((.088, .112, .026)) * u(.75, 1.25) * (1 + A(u(-.12, .16), 0, u(-.2, .2)))
-            if y < .10: c = A(.17, .15, .040) * u(.8, 1.1)
-            if dead: c = A(.155, .122, .080) * u(.55, 1.2)
-            q = n3(d); L = l * k; L = min(L, (.485 - .006) / max(abs(q[0]), .3)); m.leaf(P + A(0, 0, .006), q + A(0, 0, .10), A(-.35 * e, 0, 1), L, .0215 * u(.85, 1.15), c, u(.25, .5) if not dead else u(.1, 1.), .55, .36, 7, edge=c * .92, twist=u(-.5, .5) if not dead else u(-1.5, 1.5))
+    """coconut frond seen from above, 1 wide and 2 long. The leaflets are narrow and stand a little apart, lean together in
+    loose bunches with sky between the bunches, and shorten towards both ends; the game hangs them down either side of the rib"""
+    R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); X = .5; p = np.stack([X + .008 * np.sin(np.linspace(0, 2.4, 40) + seed), np.linspace(0, 1.90, 40), np.zeros(40)], 1)
+    m.rod(p, .0150, .0030, (.30, .27, .10) if not dead else (.23, .16, .09), 6); n = 92
+    for e in (-1, 1):
+        left = 0; miss = 0
+        for i in range(n):
+            if left <= 0: left = R.integers(4, 13); c0 = i + left / 2.; size = u(.90, 1.06); hue = u(.84, 1.16); miss = 1 if (not dead and .12 < i / n < .9 and R.random() < .13) else 0
+            left -= 1; t = .10 + .895 * (i / (n - 1)); P, D = along(p, min(t, .999))
+            if miss and R.random() < .55 or R.random() < .02: continue
+            l = .485 * np.interp(t, [.10, .16, .30, .55, .80, .93, 1.], [.42, .74, .98, 1., .80, .56, .34]) * size * u(.95, 1.03)
+            pull = np.clip((c0 - i) * .030, -.13, .13)  # tips of a bunch lean towards its middle
+            d = A(e, .50 + .30 * t + 1.6 * max(t - .72, 0) ** 1.15 * 2.2 + pull + u(-.035, .035), u(-.22, .10)); y = R.random(); c = np.array((.082, .122, .026)) * hue * u(.86, 1.15) * (1 + A(u(-.10, .16), 0, u(-.2, .2)))
+            if y < .05: c = A(.19, .165, .045) * u(.8, 1.1)
+            if dead: c = A(.155, .118, .072) * u(.55, 1.2)
+            q = n3(d); L = min(l, (.485 - .006) / max(abs(q[0]), .3)); w = (.0155 if not dead else .010) * u(.85, 1.15) * (.65 + .35 * min(1, L / .4))
+            m.leaf(P + A(0, 0, .006), q + A(0, 0, .10), A(-.35 * e, 0, 1), L, w, c, u(.10, .28) if not dead else u(.1, 1.), .55, .24, 7, edge=c * .92, twist=u(-.7, .7) if not dead else u(-1.5, 1.5))
+    return m
+def banana(seed):
+    """a banana leaf laid flat, 1 wide and 2 long: a heavy pale rib, close fine veins and edges the wind has torn into strips"""
+    R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); Y = np.linspace(0, 1.90, 60); p = np.stack([np.full(60, .5), Y, np.full(60, .02)], 1); m.rod(p, .024, .005, (.33, .35, .13), 8); S_ = .955
+    half = lambda t: .47 * np.interp(t, [0, .03, .10, .28, .60, .82, .94, 1.], [.10, .42, .74, .96, 1., .86, .52, .04])
+    for e in (-1, 1):
+        y = .02; k = 0
+        while y < .985:
+            w = u(.018, .05) if R.random() < .62 else u(.06, .17); y1 = min(y + w, .992); torn = R.random() < .8; g = u(.0, .010) if torn else 0; drop = u(-.05, .03); rag = u(.86, 1.0) if torn else 1.; m_ = max(4, int((y1 - y) * 330)); ph = u(0, 6); tone = u(.92, 1.10); dry = R.random() < .10
+            for j in range(m_):  # one strip between two tears, drawn as its veins
+                a, b = [y + (y1 - y) * (j + q) / m_ for q in (0, 1)]; pts = []; seg = 8
+                for q in range(seg + 1):
+                    s_ = q / seg; ends = []
+                    for v, side in ((a, 0), (b, 1)):
+                        W = half(v) * rag * (1 - (.10 if torn else .02) * abs(2 * (j + side) / m_ - 1) ** 5) * (1 + .012 * np.sin(v * 160 + ph)); edge_gap = g * s_ ** 1.5 * (1 if (side == 0 and j == 0) else -1 if (side == 1 and j == m_ - 1) else 0); ends.append((.5 + e * (.012 + (W - .012) * s_), 2 * S_ * (v + .045 * s_ ** 1.2) + 2 * edge_gap + drop * s_ ** 2 * .35, -.10 * s_ ** 2 + .004 * (1 if j % 2 else -1) * min(s_ * 4, 1) + drop * s_))
+                    pts.append(ends)
+                P = np.array([x[0] for x in pts] + [x[1] for x in pts]); P[:, 1] = np.minimum(P[:, 1], 1.985); K = seg + 1; F = np.array([[i, i + 1, K + i + 1, K + i] for i in range(seg)]); c = np.array((.092, .150, .030)) * tone * (1.03 if j % 2 else .97) * u(.96, 1.04); T = np.concatenate([np.linspace(0, 1, K)] * 2)[:, None]
+                rim = A(.17, .125, .055) if dry else c * A(1.18, 1.06, .9); C = c * (1.16 - .18 * T) * (1 - np.clip((T - .90) * 10, 0, 1)) + rim * np.clip((T - .90) * 10, 0, 1); m.add(P, F, C)
+            y = y1
     return m
 def nipa(seed):
     R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); p = np.stack([np.full(40, .5), np.linspace(0, 1.9, 40), np.zeros(40)], 1); m.rod(p, .017, .004, (.17, .16, .06), 6); n = 46
@@ -112,7 +138,7 @@ def hyacinth(seed):
             for j in range(12): P, D = along(p, .62 + .37 * j / 12); a = j * 2.4; m.leaf(P, (np.cos(a), .5, np.sin(a)), (0, 1, .5), .036, .026, A(.42, .33, .62) * u(.8, 1.15), .2, .1, .6, 4)
     return m
 JOBS = {'sprA-1': (spray, 'A', 11), 'sprA-2': (spray, 'A', 24), 'sprB-1': (spray, 'B', 31), 'sprB-2': (spray, 'B', 46), 'sprC-1': (spray, 'C', 53), 'sprC-2': (spray, 'C', 62), 'sprD-1': (spray, 'D', 71), 'sprD-2': (spray, 'D', 84),
-    'frond': (frond, 3), 'frond-2': (frond, 9), 'frondd': (frond, 5, True), 'nipa': (nipa, 4), 'hya-1': (hyacinth, 2), 'hya-2': (hyacinth, 7)}
+    'frond': (frond, 3), 'frondd': (frond, 5, True), 'banana': (banana, 6), 'nipa': (nipa, 4), 'hya-1': (hyacinth, 2), 'hya-2': (hyacinth, 7)}
 
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.render.threads_mode = 'FIXED'; S.render.threads = 4; S.cycles.use_denoising = False; S.cycles.max_bounces = 3; S.cycles.pixel_filter_type = 'BOX'; S.cycles.filter_width = 1.0
 S.render.film_transparent = True; S.view_settings.view_transform = 'Raw'; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.render.image_settings.color_depth = '16'
@@ -132,6 +158,6 @@ for name, (f, *a) in JOBS.items():
     m = f(*a); P = np.concatenate(m.P); Q = np.concatenate(m.F); C = np.concatenate(m.C); me = bpy.data.meshes.new(name); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel().astype(np.float32)); me.loops.add(Q.size); me.loops.foreach_set('vertex_index', Q.ravel().astype(np.int32)); me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start', np.arange(0, Q.size, 4, dtype=np.int32)); me.update(); me.validate()
     at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.concatenate([C, np.ones((len(C), 1))], 1).ravel().astype(np.float32)); me.shade_smooth() if hasattr(me, 'shade_smooth') else None
     gn = me.attributes.new('g', 'FLOAT_VECTOR', 'POINT'); gn.data.foreach_set('vector', np.concatenate(m.G).ravel().astype(np.float32)); sky(name.startswith('spr'))
-    ob = bpy.data.objects.new(name, me); S.collection.objects.link(ob); tall = name.startswith('frond') or name == 'nipa'; cam.location = (.5, 1. if tall else .5, 5); cam.data.ortho_scale = 2. if tall else 1.; S.render.resolution_x = SIZE; S.render.resolution_y = SIZE * (2 if tall else 1)
+    ob = bpy.data.objects.new(name, me); S.collection.objects.link(ob); tall = name.startswith('frond') or name in ('nipa', 'banana'); cam.location = (.5, 1. if tall else .5, 5); cam.data.ortho_scale = 2. if tall else 1.; S.render.resolution_x = SIZE; S.render.resolution_y = SIZE * (2 if tall else 1)
     for k, M, n in (('c', MC, SPP), ('n', MN, 12)): me.materials.clear(); me.materials.append(M); S.cycles.samples = n; S.render.filepath = f'{out}/{name}_{k}.png'; bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(ob); print('GROWN', name, len(P), flush=True)

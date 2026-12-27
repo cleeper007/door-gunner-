@@ -1,7 +1,7 @@
 # The look book. One studio job per line; every cam, shot, aim and named at becomes a picture in book/.
 # Four lines run at once, one per browser, so keep it to four and add new pictures to the end of one of them.
 # After adding one:  node tools/studio/studio.js look --save
-free:dusk,cam:dusk_ridge:-60/25/60/-150/40/160/45,cam:dusk_paddies:20/-14/30/60/0/-20/55,free:haze,cam:haze_river:-20/28/20/-60/0/60/54,cam:haze_trees:10/-6/10/50/8/50/50,free:monsoon,cam:monsoon_valley:-60/25/60/60/10/-60/55,free:night,cam:night_valley:-20/28/20/-60/0/60/54,free:dawn,cam:dawn_ridge:-60/25/60/-150/40/160/45
+free:dusk,cam:dusk_ridge:-60/25/60/-150/40/160/45,cam:dusk_paddies:20/-14/30/60/0/-20/55,free:haze,cam:haze_river:-20/28/20/-60/0/60/54,cam:haze_trees:10/-6/10/50/8/50/50,free:monsoon,cam:monsoon_valley:-60/25/60/60/10/-60/55,free:night,cam:night_valley:-20/28/20/-60/0/60/54,free:dawn,cam:dawn_ridge:-60/25/60/-150/40/160/45,free:haze,cam:paddy_shade:50/16/104/80/0/70/45,cam:far_hills:0/45/0/300/55/80/55
 sortie:1,skip:1,shot:sortie1,boom:water:60,boom:air:45,skip:.35,shot:sortie1_burst,sortie:2,skip:1,shot:sortie2,sortie:3,skip:1,shot:sortie3
-sortie:4,skip:1,shot:sortie4,sortie:5,skip:1,shot:sortie5
+sortie:4,skip:1,shot:sortie4,sortie:5,skip:1,shot:sortie5,free:haze,plant:coco0,plant:banana,cam:sky_haze:0/40/0/100/62/300/75,plant:sugar,cam:bridge:27.4/-6/22/23.4/0/2/55
 intro,at:7.5:film_fleet,at:12.5:film_valley,at:16.4:film_hit,at:21:film_wreck

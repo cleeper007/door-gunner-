@@ -64,10 +64,10 @@
     const ringI = (r, k) => r < 0 ? edge[k % per][1] * (M + 1) + edge[k % per][0] : ringStart + r * per + k % per; for (let q = 0; q < 8; q++) { const l = []; for (let r = -1; r < rings.length - 1; r++) for (let k = q * per / 8; k < (q + 1) * per / 8; k++) { const a = ringI(r, k), b = ringI(r, k + 1), c = ringI(r + 1, k), d = ringI(r + 1, k + 1); l.push(a, b, c, b, d, c); } idx.push(l); }
 
     const mat = G.mat(new THREE.MeshLambertMaterial({}), function landHook(s) {
-      for (const k of ['uLand', 'uPlot', 'uGC', 'uGN', 'uCan', 'uFar', 'uRefl', 'uReflM', 'uReflOn', 'uFocus', 'uWave', 'uGlow', 'uFlash', 'uSunL', 'uAmbL']) s.uniforms[k] = U[k];
+      for (const k of ['uLand', 'uPlot', 'uGC', 'uGN', 'uCan', 'uFar', 'uRefl', 'uReflM', 'uReflOn', 'uFocus', 'uWave', 'uGlow', 'uStars', 'uFlash', 'uSunL', 'uAmbL']) s.uniforms[k] = U[k];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNw=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
+        varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow,uStars;uniform vec3 uFocus,uSunL,uAmbL;
         vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}${G.BURNLIB}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
         // each layer is sampled twice at different turns and sizes so the tile never shows
         vec4 lay(float i,vec2 q,float s,float k,out vec2 n){vec2 a=q/s,b=mat2(.809,.588,-.588,.809)*q/(s*1.73)+.37;vec4 A=texture(uGC,vec3(a,i)),B=texture(uGC,vec3(b,i));vec2 na=texture(uGN,vec3(a,i)).xy*2.-1.,nb=mat2(.809,-.588,.588,.809)*(texture(uGN,vec3(b,i)).xy*2.-1.);float m=smoothstep(.35,.65,k+(A.a-B.a)*.5);n=mix(na,nb,m);return mix(A,B,m);}`)
@@ -100,11 +100,13 @@
         // paddies
         vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=kind<1.5?smoothstep(.86,.93,ed):smoothstep(.74,1.,ed);
           float pa=pc.g*3.2125;vec2 pd=vec2(cos(pa),sin(pa));float rowc=dot(q,vec2(-pd.y,pd.x));vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
-          if(kind<1.5){ // still water over a puddled bed. The bed is uneven: shallows turn pale, and in some plots a few smears of mud stand clear
-            float bed=fb(q*.15+rn*40.)*.72+vn(q*.85+rn*9.)*.18+vn(q*3.3)*.10,lo=rn>.55?.57:.66,mudl=smoothstep(lo,lo+.03,bed),shal=smoothstep(lo-.16,lo,bed);
-            // stirred silt hangs in clouds, brown where it is thick, and the harrow leaves soft lines along the plot
-            float cl1=smoothstep(.28,.72,fb(q*.11+rn*20.+fb(q*.06+rn*7.)*1.6)),hr=vn(vec2(rowc*1.9,dot(q,pd)*.16)+rn*30.);
-            vec3 silt=mix(vec3(.070,.052,.028),vec3(.165,.116,.063),cl1*.8+hr*.22-.03);fc=mix(mix(silt,cm*.50,shal*.6),cm*vec3(.92,.84,.70)*.62,mudl);fn=nM*.8*mudl;gWet=max(gWet,inn*(1.-mudl*.55));
+          if(kind<1.5){ // still, silty water over a puddled bed: one even colour to a plot, faint harrow lines, and only the shallowest ground breaking the surface as rows of small wet clods
+            float al=dot(q,pd),bed=fb(q*.12+rn*40.)*.62+vn(vec2(rowc*.55,al*.13)+rn*9.)*.26+vn(q*1.7)*.12,lo=rn>.55?.60:.69,shal=smoothstep(lo-.20,lo+.05,bed);
+            float clod=vn(vec2(rowc*2.9,al*1.15)+rn*30.)*.52+vn(q*4.7+3.)*.30+(1.-mic)*.18,mudl=smoothstep(.02,.10,bed-lo+(clod-.52)*.42);
+            float cl1=fb(q*.09+rn*20.+fb(q*.05+rn*7.)*1.4),hr=vn(vec2(rowc*1.9,al*.16)+rn*30.);
+            vec3 silt=mix(vec3(.118,.092,.056),vec3(.168,.124,.072),fract(rn*7.3))*(.80+.34*cl1+.12*hr);fc=mix(silt,cm*.62+silt*.25,shal*.5);fc=mix(fc,mix(cm,dot(cm,vec3(.36))*vec3(1.12,.98,.76),.6)*(.44+.36*clod),mudl);
+            // last crop's stubble pricks through here and there; far off it is only a slight darkening
+            float stub=smoothstep(.40,.62,fb(q*.10+rn*61.))*(1.-shal*.5),pr=smoothstep(.66,.80,vn(vec2(rowc*5.2,al*4.1)+7.)*.7+vn(q*9.)*.3);pr=mix(.16,pr,smoothstep(95.,38.,dist))*stub;fc=mix(fc,vec3(.066,.066,.028),pr*.8);fn=nM*1.1*mudl;gWet=max(gWet,inn*(1.-mudl*.62)*(1.-pr*.7));
             // seedlings too far off to draw one by one: rows of green haze over the water, thin or drowned in places
             float stand=smoothstep(.30,.52,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28);float cov=kind>.5?stand*(1.-mudl*.6)*.42*smoothstep(60.,118.,dist)*(.8+.5*(sin(rowc*12.566)*.5+.5)*smoothstep(170.,70.,dist)):0.;
             float weed=rn>.3&&rn<.7?smoothstep(.62,.70,fb(q*.13+rn*77.)*.7+vn(q*1.9)*.3)*smoothstep(1.9,.9,ed+vn(q*.4)*1.2)*.75:0.;cov=max(cov,weed);fc=mix(fc,mix(r.rgb*vec3(1.05,1.10,.66),vec3(.070,.098,.024),.45),cov);gWet*=1.-cov*.72;}
@@ -115,6 +117,8 @@
         gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
         float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
+        // far ridges are folded into spurs and gullies; light and shade on them is what still reads through the haze
+        if(hill>.01&&dist>260.){vec2 sq=q/95.+vec2(fb(q/210.),fb(q/210.+7.))*1.3;float e=.16,s0=fb(sq),sx=fb(sq+vec2(e,0.)),sz=fb(sq+vec2(0.,e)),k=hill*smoothstep(260.,520.,dist);vec2 sl=vec2(sx-s0,sz-s0)/e;gNw=normalize(gNw+vec3(-sl.x,0.,-sl.y)*1.6*k);c*=mix(1.,.55+.9*smoothstep(.32,.68,s0),k);}
         {float bn=burnAt(q,(mic-.5)*6.+(vn(q*1.3)-.5)*4.+(vn(q*3.1)-.5)*2.);if(bn>.01)c=mix(c,vec3(.020,.017,.014)*(.6+.9*vn(q*2.3))+c*.10,bn*.92*(1.-min(gWet*1.4,1.)));}
         nn*=smoothstep(230.,40.,dist)*.9;gNw=normalize(gNw+vec3(nn.x,0.,-nn.y)*(1.-gWet));
         vec4 cn=in_?texture2D(uCan,uv):vec4(0.);gOcc=1.-.62*cn.r;gFarS=in_?mix(1.,texture2D(uFar,uv).r,smoothstep(88.,106.,max(abs(q.x-uFocus.x),abs(q.y-uFocus.z)))):mix(.5,1.,hill*0.+.5);
@@ -122,15 +126,24 @@
         .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse*=gFarS;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=gOcc;')
         .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
-          vec4 rf=mirrorSoft(vW,V,n,.007+.026*br+.03*uRain,.5+br*1.6);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*2.3+.09,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
+          vec4 rf=mirrorSoft(vW,V,n,.007+.026*br+.03*uRain,.5+br*1.6);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*(uGlow+uStars*.8)*(1.-rf.a)*gFarS;
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.70;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*2.6+.15,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
     // ---------- river ----------
     const wm = new THREE.ShaderMaterial({
       uniforms: U, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: `varying vec3 vW;uniform float uTime,uAmb,uRain,uFlash,uGlow;uniform vec3 uWater,uSunL,uAmbL,uSun,uSunCol;uniform sampler2D uLand,uFar,uCan;${G.NOISE}${G.FOGLIB}${G.SKYFN}${WATER}${G.FLARELIB}
+      fragmentShader: `varying vec3 vW;uniform float uTime,uAmb,uRain,uFlash,uGlow,uStars;uniform vec3 uWater,uSunL,uAmbL,uSun,uSunCol;uniform sampler2D uLand,uFar,uCan;${G.NOISE}${G.FOGLIB}${G.SKYFN}${WATER}${G.FLARELIB}
+      // the footbridge stands too close to the water for the mirror picture to place it, so its reflection is traced: deck from below, posts, hand rails
+      float bridgeHit(vec3 o,vec3 d,float soft,out float deck){const float x0=${(G.river(4) - 23).toFixed(3)};deck=0.;float h=0.;
+        float t=(2.5-o.y)/d.y;t=(2.5+.7*sin(clamp((o.x+d.x*t-x0)/46.,0.,1.)*3.14159)-o.y)/d.y;float x=o.x+d.x*t,z=o.z+d.z*t-4.,w=.03+t*soft;
+        deck=(1.-smoothstep(1.3-w,1.3+w,abs(z)))*smoothstep(-w,w,x-x0)*smoothstep(-w,w,x0+46.-x)*mix(1.,.7+.3*step(fract((x-x0)/.8846),.82),clamp(1.-w*3.,0.,1.));
+        for(int k=0;k<2;k++){float zr=4.+(k==0?-1.35:1.35),tz=(zr-o.z)/(abs(d.z)<1e-3?1e-3:d.z);if(tz<0.)continue;
+          float i=clamp(floor((o.x+d.x*tz-x0)/5.111+.5),0.,9.);vec2 pp=vec2(x0+i*5.111,zr)-o.xz;float tc=dot(pp,d.xz)/max(dot(d.xz,d.xz),1e-4),y=o.y+d.y*tc,w2=.02+tc*soft;
+          h=max(h,(1.-smoothstep(max(.13-w2,0.),.13+w2,length(pp-d.xz*tc)))*step(y,4.5)*step(0.,tc)*min(1.,.15/w2+.3));
+          float hx=o.x+d.x*tz,ry=o.y+d.y*tz-3.9-.6*sin(clamp((hx-x0)/46.,0.,1.)*3.14159);h=max(h,(1.-smoothstep(0.,.07+w2,abs(ry)))*step(x0,hx)*step(hx,x0+46.)*.6);}
+        return max(h,deck);}
       void main(){vec3 V=cameraPosition-vW;float d=length(V);V/=d;vec2 q=vW.xz,uv=q/${S}.+.5;bool in_=max(abs(q.x),abs(q.y))<255.;vec4 L=in_?texture2D(uLand,uv):vec4(-2.4,0.,0.,0.);float dep=max(-L.r,0.);
         // current runs along the bends; ripples ride on it, broken up by slick patches
         float dx=46.*.0095*cos(q.y*.0095)+22.*.021*cos(q.y*.021+1.3);vec2 fl=normalize(vec2(dx,1.)),sd=vec2(fl.y,-fl.x);float rx=q.x-(46.*sin(q.y*.0095)+22.*sin(q.y*.021+1.3));vec2 f=vec2(rx*.96,q.y*1.12);
@@ -144,10 +157,12 @@
         vec3 lt=uAmbL*1.25*(1.-.55*cn.r)+uSunL*max(uSun.y,.12)*1.15*mix(.45,1.,far_);
         // thick with silt: broad plumes of paler and greener water, lit through the faces of the ripples
         float pl=fb(vec2(rx*.075,q.y*.02-t*.022)+31.),pf=fb(vec2(rx*.4+n2.x*.6,q.y*.11-t*.07));vec3 silt=uWater*mix(vec3(.62,.72,.60),vec3(.98,.90,.78),smoothstep(.3,.7,pl))*(.84+.30*pf);vec2 ws=n2*.35*wn+n3*.55*wn*k3+(n4+n5)*.5*wn*k4;silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*.30,.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
-        float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*uGlow*(1.-rf.a)*far_;}
-        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.45+mix(.085,.17,rf.a),0.,.97))+sp;
+        float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*(uGlow+uStars*.8)*(1.-rf.a)*far_;}
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);
+        if(abs(vW.x-${G.river(4).toFixed(3)})<34.&&abs(vW.z-4.)<26.){float deck,h=bridgeHit(vW,R,sg*.55,deck);rf=mix(rf,vec4(lt*mix(vec3(.085,.062,.040),vec3(.040,.030,.020),deck),1.),h*.92);sp*=1.-h;}
+        vec3 c=mix(body,rf.rgb,clamp(F*1.45+mix(.085,.17,rf.a),0.,.97))+sp;
         // the bridge posts: a dark line where each one stands in the water and a short broken wake below it
-        {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;if(a.y>0.){float w=.10+a.y*.20,e=abs(abs(a.x)-w);float k=exp(-e*e*260.)*exp(-a.y*.55)*(.35+.9*vn(vec2(a.x*5.,a.y*3.-t*2.4)));c+=lt*vec3(.30,.27,.21)*k*.55;}}}}
+        {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;if(a.y>0.){float w=.10+a.y*.14+(vn(vec2(a.y*6.-t*3.,pi_))-.5)*.08,e=abs(abs(a.x)-w);float k=exp(-e*e*90.)*exp(-a.y*1.5)*smoothstep(.35,.8,vn(vec2(a.x*7.,a.y*5.-t*2.4)));c+=lt*vec3(.30,.27,.21)*k*.34;}}}}
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`
@@ -169,6 +184,7 @@
     // ---------- canopy map: how much sky the ground loses, and how high the trees stand ----------
     const CNn = 512, top = new Float32Array(CNn * CNn), occ = new Float32Array(CNn * CNn);
     G.stamp = (x, z, rad, y, k = 1) => { const r = rad / S * CNn, ci = (x / S + .5) * CNn, cj = (z / S + .5) * CNn, R = r * 1.5; for (let j = Math.max(0, cj - R | 0); j <= Math.min(CNn - 1, cj + R); j++) for (let i = Math.max(0, ci - R | 0); i <= Math.min(CNn - 1, ci + R); i++) { const d = Math.hypot(i + .5 - ci, j + .5 - cj) / r, m = j * CNn + i; if (d < 1) top[m] = Math.max(top[m], y * (1 - .3 * d * d)); occ[m] = 1 - (1 - occ[m]) * (1 - k * .72 * smooth(1.5, .2, d)); } };
+    G.topAt = (x, z) => { const i = (x / S + .5) * CNn | 0, j = (z / S + .5) * CNn | 0; return i < 0 || j < 0 || i >= CNn || j >= CNn ? 0 : top[j * CNn + i]; }; // how high the trees stand, for the pilot
     G.cover = (x, z) => { const i = (x / S + .5) * CNn | 0, j = (z / S + .5) * CNn | 0; return i < 0 || j < 0 || i >= CNn || j >= CNn ? 1 : occ[j * CNn + i]; };
     G.finishCanopy = renderer => { const d = new Uint8Array(CNn * CNn * 4); for (let i = 0; i < CNn * CNn; i++) { d[i * 4] = occ[i] * 255; d[i * 4 + 1] = clamp((top[i] + 4) / 60) * 255; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, CNn, CNn, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uCan.value = t;
       // long soft shadows beyond the shadow map: march the canopy toward the sun once per mission

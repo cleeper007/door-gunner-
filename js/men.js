@@ -4,22 +4,22 @@
   const HIPS = 0, SPINE = 1, CHEST = 2, HEAD = 3, ARM = [4, 7], LEG = [10, 13];
   // shirt, trousers, skin, hair, webbing, pouches, rice roll, sandals
   const LOOKS = [
-    { c: ['#24262b', '#1d1f23', '#a8764c', '#14110e', '#5a4f30', '#625a38', '#7d7858', '#141310'], hat: 'cone' },
-    { c: ['#2d2f35', '#212328', '#9c6c45', '#14110e', '#5d5233', '#5b5534', '#6f6a4c', '#141310'], hat: 'boonie' },
-    { c: ['#4a3c2b', '#25262a', '#ad7b50', '#14110e', '#5a4f30', '#675c37', '#80764f', '#141310'], hat: 'cone' },
-    { c: ['#5a603a', '#50562f', '#a8764c', '#14110e', '#5f5836', '#666039', '#6f6a45', '#1c1a14'], hat: 'sun' },
-    { c: ['#33363d', '#5b5a4c', '#a3724a', '#14110e', '#5a4f30', '#5b5534', '#6a3a30', '#141310'], hat: null }
+    { c: ['#24262b', '#1d1f23', '#9d7456', '#14110e', '#5a4f30', '#625a38', '#7d7858', '#141310'], hat: 'cone' },
+    { c: ['#2d2f35', '#212328', '#926b4f', '#14110e', '#5d5233', '#5b5534', '#6f6a4c', '#141310'], hat: 'boonie' },
+    { c: ['#4a3c2b', '#25262a', '#a2795a', '#14110e', '#5a4f30', '#675c37', '#80764f', '#141310'], hat: 'cone' },
+    { c: ['#5a603a', '#50562f', '#9d7456', '#14110e', '#5f5836', '#666039', '#6f6a45', '#1c1a14'], hat: 'sun' },
+    { c: ['#33363d', '#5b5a4c', '#987054', '#14110e', '#5a4f30', '#5b5534', '#6a3a30', '#141310'], hat: null }
   ];
   const lathe = (pr, seg) => new THREE.LatheGeometry(pr.map(v => new THREE.Vector2(...v)), seg);
   const hatGeo = (k, B) => { const y = 1.60, z = -.004;
-    if (k === 'cone') { const pr = [[.004, .200], [.05, .178], [.16, .104], [.255, .036], [.300, .004], [.303, -.006]]; B.add(lathe(pr.slice().reverse(), 26), { at: [0, y, z], rot: [-.10, 0, 0], color: '#8c7746', shade: p => .66 + .34 * noise(Math.hypot(p.x, p.z) * 95, 3) + .24 * noise(p.x * 30, p.z * 30) }); B.add(lathe(pr.map(v => [v[0] * .985, v[1] - .012]), 26), { at: [0, y, z], rot: [-.10, 0, 0], color: '#57482a' }); B.tube([[-.085, y + .03, .01], [-.062, 1.49, .05], [0, 1.448, .066], [.062, 1.49, .05], [.085, y + .03, .01]], .005, { color: '#8b8468' }, 12, 4); }
+    if (k === 'cone') { const pr = [[.004, .200], [.05, .178], [.16, .104], [.255, .036], [.300, .004], [.303, -.006]]; B.add(lathe(pr.slice().reverse(), 26), { at: [0, y, z], rot: [-.10, 0, 0], color: '#857a5c', shade: p => .60 + .40 * noise(Math.hypot(p.x, p.z) * 95, 3) + .24 * noise(p.x * 30, p.z * 30) }); B.add(lathe(pr.map(v => [v[0] * .985, v[1] - .012]), 26), { at: [0, y, z], rot: [-.10, 0, 0], color: '#57482a' }); B.tube([[-.085, y + .03, .01], [-.062, 1.49, .05], [0, 1.448, .066], [.062, 1.49, .05], [.085, y + .03, .01]], .005, { color: '#8b8468' }, 12, 4); }
     else if (k === 'sun') { B.add(lathe([[.004, -.004], [.130, -.030], [.212, -.026], [.216, -.018], [.206, -.010], [.140, .020], [.130, .062], [.108, .108], [.066, .136], [.004, .146]], 24), { at: [0, y + .02, z], rot: [-.04, 0, 0], scale: [.92, 1, 1.1], color: '#5a6036', shade: p => .8 + .35 * noise(p.x * 40, p.z * 40) }); }
     else if (k === 'boonie') { B.add(lathe([[.004, -.010], [.110, -.018], [.188, -.046], [.192, -.040], [.120, .004], [.104, .014], [.098, .066], [.082, .086], [.004, .094]], 22), { at: [0, y + .02, z], rot: [-.06, 0, 0], scale: [.95, 1, 1.06], color: '#3d422c', shade: p => .78 + .4 * noise(p.x * 34, p.z * 34) }); } };
   // rifles: origin at the pistol grip, barrel along +z
-  const steel = '#1f2023', wood = '#4a2c17';
+  const steel = '#1b1c20', wood = '#3d2413';
   const GUNS = {
     ak: () => { const B = new G.Builder(); B.rbox(.030, .062, .260, .008, { at: [0, .042, .095], color: steel }); B.rbox(.024, .014, .240, .006, { at: [0, .078, .090], color: '#2b2c30' }); B.rbox(.034, .042, .170, .012, { at: [0, .046, .300], color: wood }); B.rbox(.028, .020, .150, .008, { at: [0, .078, .300], color: wood }); B.cyl(.0085, .0085, .310, 8, { at: [0, .050, .500], rot: [PI / 2, 0, 0], color: steel }); B.cyl(.0065, .0065, .18, 6, { at: [0, .078, .43], rot: [PI / 2, 0, 0], color: steel }); B.box(.006, .050, .012, { at: [0, .080, .600], color: steel }); B.cyl(.011, .011, .030, 8, { at: [0, .050, .655], rot: [PI / 2, 0, 0], color: steel });
-      B.rbox(.026, .085, .036, .010, { at: [0, -.022, -.012], rot: [.32, 0, 0], color: wood }); for (let i = 0; i < 5; i++) { const a = i * .17; B.box(.022, .046, .050, { at: [0, -.006 - i * .034, .128 + i * i * .0062], rot: [-a, 0, 0], color: '#2a2b2e' }); } B.rbox(.028, .050, .220, .010, { at: [0, .026, -.140], rot: [.10, 0, 0], color: wood }); B.rbox(.030, .098, .040, .010, { at: [0, .008, -.238], rot: [.06, 0, 0], color: wood }); B.tube([[.016, .03, -.2], [.05, -.09, -.02], [.05, -.10, .16], [.016, .03, .33]], .0055, { color: '#4d4630' }, 14, 4); return B.build(); },
+      B.rbox(.026, .085, .036, .010, { at: [0, -.022, -.012], rot: [.32, 0, 0], color: wood }); for (let i = 0; i < 9; i++) { const a = i * .08; B.box(.022, .030, .050 - i * .0008, { at: [0, .004 - .30 * Math.sin(a), .128 + .30 * (1 - Math.cos(a))], rot: [-a, 0, 0], color: '#232427' }); } B.rbox(.028, .050, .220, .010, { at: [0, .026, -.140], rot: [.10, 0, 0], color: wood }); B.rbox(.030, .098, .040, .010, { at: [0, .008, -.238], rot: [.06, 0, 0], color: wood }); B.tube([[.016, .03, -.2], [.05, -.09, -.02], [.05, -.10, .16], [.016, .03, .33]], .0055, { color: '#4d4630' }, 14, 4); return B.build(); },
     rpg: () => { const B = new G.Builder(), y = .09; B.cyl(.020, .020, .98, 12, { at: [0, y, .05], rot: [PI / 2, 0, 0], color: '#33362a' }); B.cyl(.031, .031, .30, 12, { at: [0, y, .02], rot: [PI / 2, 0, 0], color: wood }); B.cyl(.026, .058, .16, 14, { at: [0, y, -.50], rot: [PI / 2, 0, 0], color: '#2d3025' }); B.rbox(.024, .10, .034, .010, { at: [0, .012, -.01], rot: [.2, 0, 0], color: wood }); B.rbox(.022, .09, .032, .010, { at: [0, .018, -.15], rot: [.1, 0, 0], color: wood }); B.rbox(.018, .055, .06, .006, { at: [-.032, y + .05, .10], color: '#26282a' }); B.add(lathe([[.004, .245], [.012, .235], [.041, .115], [.0425, .095], [.0425, .055], [.022, .0], [.016, -.09]].reverse(), 14).rotateX(PI / 2), { at: [0, y, .60], color: '#5b6038' }); return B.build(); }
   };
   let M = null; const geos = {}, guns = {}, mats = {};
@@ -54,7 +54,7 @@
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if(vK.y>.5&&vK.x<.5){float k=clamp(1.5-length(vViewPosition)*.010,0.,1.);if(k>0.){float e=.004,f=cloth(vRest);vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);float hx=dFdx(f),hy=dFdy(f);vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);vec3 gr=sign(det)*(hx*r1+hy*r2);normal=normalize(max(abs(det),1e-9)*normal+gr*.011*k);}}`); }; DRESS.key = 'dress';
   const mat = () => mats.m || (mats.m = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), DRESS));
-  const gmat = () => mats.g || (mats.g = G.mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 })));
+  const gmat = () => mats.g || (mats.g = G.mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .46, metalness: .66 })));
 
   // ---- posing ----
   const a = new V3(), b = new V3(), c = new V3(), d = new V3(), e = new V3(), f3 = new V3(), g3 = new V3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), eu = new THREE.Euler(), m4 = new THREE.Matrix4(), X = new V3(1, 0, 0), Y = new V3(0, 1, 0);

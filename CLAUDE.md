@@ -9,6 +9,10 @@ Everything is in `tools/`, and `tools/README.md` has the details. Node with Play
 | To | Run |
 | --- | --- |
 | See what a change looks like | `node tools/studio/studio.js run OUTDIR "sortie:1,skip:3,shot:name" "free:haze,cam:river:-20/28/20/-60/0/60/54"` |
+| See your change beside the last commit | `node tools/studio/studio.js ab OUTDIR "sortie:2,skip:4,shot:s2"`, add `--from REF` for an older one |
+| Stand in front of one plant, or one soldier | the studio words `plant:coco0`, `plant:?` for the list, `man:NAME` |
+| Compare with real photographs | `python3 tools/ref/photos.py get OUTDIR 'palm tree' 'jungle+river'` |
+| Look at leaf cards up close | `python tools/leaves/see.py OUT.png tex models/fol.json frond banana` |
 | Check nothing else changed by accident | `node tools/studio/studio.js look`, and `look --save` once the change is wanted |
 | Check for flicker | the studio word `strip:NAME:6` |
 | Look at many pictures at once, or zoom in | add `--sheet` to a `run`, or `studio.js sheet OUT.png a.png b.png@x/y/w/h` |
