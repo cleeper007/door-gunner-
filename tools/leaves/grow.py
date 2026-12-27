@@ -11,8 +11,9 @@ n3 = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 A = lambda *a: np.array(a, float)
 
 class Mesh:
-    def __init__(s): s.P = []; s.F = []; s.C = []; s.n = 0
-    def add(s, P, F, C): s.P.append(P); s.F.append(F + s.n); s.C.append(C); s.n += len(P)
+    def __init__(s): s.P = []; s.F = []; s.C = []; s.G = []; s.n = 0; s.ball = None
+    def add(s, P, F, C):  # ball: centre of the clump being built; its round normal is kept so a clump shades as one soft mass
+        s.P.append(P); s.F.append(F + s.n); s.C.append(C); s.n += len(P); s.G.append(np.zeros((len(P), 3)) if s.ball is None else n3((P - s.ball[0]) * A(1, 1, 1) + A(0, .25, .55) * s.ball[1]))
     def leaf(s, O, d, up, L, W, col, curl=.3, fold=.25, tip=.55, seg=5, edge=None, twist=0.):
         """blade from O along d, face towards up; widest at tip, folded on the midrib, curling down"""
         d = n3(d); side = n3(np.cross(d, up)); nn = np.cross(side, d); t = np.linspace(0, 1, seg + 1); pk = np.log(.5) / np.log(tip); w = W * .5 * np.sin(np.pi * np.clip(t, .015, .985) ** pk) ** (.85 if W < L * .8 else .55); w[-1] = W * .015
@@ -31,42 +32,53 @@ def curve(a, d, L, bend, n=7):
     return np.array(p)
 def along(p, t): q = t * (len(p) - 1); i = min(int(q), len(p) - 2); return p[i] + (p[i + 1] - p[i]) * (q - i), n3(p[i + 1] - p[i])
 
-# leaf length and width, leaves per twig, twig length; colours are linear reflectance
+# a card is one bough: a stem that forks to a dozen leafy clumps with sky between them. L, W: leaf size; n: leaves in a clump; r: clump radius
 KIND = dict(
-    A=dict(sh=17, L=.062, W=.029, n=9, tw=.17, tip=.55, droop=.5, col=(.050, .078, .024), young=(.125, .165, .040), yp=.14, var=.25),          # figs: broad, leathery, dark olive
-    B=dict(sh=22, L=.046, W=.023, n=11, tw=.15, tip=.5, droop=.3, col=(.070, .098, .026), young=(.170, .200, .045), yp=.22, var=.3),            # small leaved, yellower
-    C=dict(sh=21, L=.088, W=.021, n=9, tw=.13, tip=.42, droop=1.0, col=(.036, .064, .030), young=(.150, .088, .042), yp=.12, var=.25, whorl=1), # mango habit: hanging tufts, bronze flush
-    D=dict(sh=11, L=.100, W=.052, n=7, tw=.17, tip=.5, droop=.35, col=(.078, .108, .034), young=(.150, .175, .050), yp=.15, var=.25, pin=11))   # feathery, compound leaves
-BARKC = (.12, .098, .072)
+    A=dict(L=.050, W=.025, n=230, r=.125, k=19, tip=.55, hang=.35, col=(.052, .078, .023), young=(.110, .150, .036), yp=.10, var=.28),            # figs: broad, leathery, dark olive
+    B=dict(L=.037, W=.018, n=330, r=.115, k=22, tip=.5, hang=.2, col=(.068, .094, .025), young=(.140, .172, .040), yp=.16, var=.3),              # small leaved, yellower
+    C=dict(L=.074, W=.017, n=170, r=.128, k=18, tip=.42, hang=.95, col=(.046, .070, .024), young=(.112, .098, .038), yp=.07, var=.28),            # mango habit: hanging tufts, bronze flush
+    D=dict(L=.088, W=.048, n=84, r=.130, k=17, tip=.5, hang=.3, col=(.072, .100, .030), young=(.128, .158, .042), yp=.10, var=.25, pin=10))      # feathery, compound leaves
+BARKC = (.13, .115, .092)
 def spray(kind, seed):
-    K = KIND[kind]; R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); ed = u(0, 6.28, 3); lim = lambda a: .47 + .035 * np.sin(a * 3 + ed[0]) + .03 * np.sin(a * 5 + ed[1]) + .02 * np.sin(a * 9 + ed[2]) - .03
-    inn = lambda p, g=.02: .5 * g < p[0] < 1 - .5 * g and p[1] < 1 - g and np.hypot(p[0] - .5, (p[1] - .50) * .94) < lim(np.arctan2(p[1] - .50, p[0] - .5)) * (1.06 if p[1] > .3 else 1.15)
-    def leafy(O, d, tone, young):
-        c = np.array(K['young'] if young else K['col']) * tone * (1 + u(-K['var'], K['var'], 3) * .5) * u(.82, 1.2); L = K['L'] * u(.65, 1.08) * (.8 if young else 1)
-        d = n3(np.array(d) + A(0, -.38 * K['droop'] * u(.4, 1.5), .10)); up = n3(A(u(-.5, .5), u(.0, .9), u(.45, 1.2)))
-        if R.random() < .012: c = A(.20, .135, .045) * u(.6, 1.1)  # the odd dying leaf
+    K = KIND[kind]; R = np.random.default_rng(seed); u = R.uniform; m = Mesh(); ed = u(0, 6.28, 4)
+    # the outline is ragged: lobes and bays, broad at the top and pulled in towards the stem
+    edge = lambda a: .425 + .055 * np.sin(a * 2 + ed[0]) + .05 * np.sin(a * 3 + ed[1]) + .04 * np.sin(a * 5 + ed[2])
+    def inside(p, g):
+        x, y = p[0] - .5, p[1] - .50; q = np.hypot(x, y); return q + g * .55 < edge(np.arctan2(y, x)) * (1 if y > -.1 else 1.0) and g * .9 < p[0] < 1 - g * .9 and g * .75 < p[1] < 1 - g * .95
+    C, t = [], 0
+    while len(C) < K['k'] and t < 6000:
+        t += 1; r = K['r'] * u(.62, 1.22); p = A(u(.04, .96), u(.05, .95), 0)
+        if not inside(p, r) or any(np.hypot(*(p - c)[:2]) < (r + q) * .60 for c, q in C): continue
+        p[2] = .16 * (1 - p[1]) + u(-.10, .10); C.append((p, r))  # low clumps stand in front, as on a dome
+    keep = lambda p, g=.008: g < p[0] < 1 - g and p[1] < 1 - g
+    def leafy(O, d, up, tone, young, size=1.):
+        c = np.array(K['young'] if young else K['col']) * tone * (1 + u(-K['var'], K['var'], 3) * .4) * u(.80, 1.2); L = K['L'] * u(.62, 1.1) * (.8 if young else 1) * size; d = n3(d)
+        if R.random() < .006: c = A(.17, .125, .050) * u(.6, 1.1)  # the odd dying leaf
+        if not keep(O + d * L): return
         if K.get('pin'):
-            p = curve(O, d, L, (0, -.5, -.1), 6); m.rod(p, .0011, .0006, np.array(K['col']) * 1.2, 3); sd = n3(np.cross(d, up)); n = K['pin']
+            p = curve(O, d, L, (0, -.6, -.1), 6); m.rod(p, .0010, .0006, np.array(K['col']) * 1.2, 3); sd = n3(np.cross(d, up)); n = K['pin']
             for i in range(1, n + 1):
-                t = i / (n + .2); P, D = along(p, t); l = K['W'] * .55 * np.sin(np.pi * (t * .78 + .14)) * u(.85, 1.1)
-                for e in (-1, 1): m.leaf(P, sd * e + D * .45, up, l, l * .30, c * u(.88, 1.12), .15, .1, .55, 3)
-        else: m.leaf(O, d, up, L, K['W'] * u(.85, 1.15), c, u(.05, .55), u(.1, .4), K['tip'], 5, edge=c * u(.9, 1.05), twist=u(-.5, .5))
-    def shoot(O, d, L, tone):
-        young = R.random() < K['yp']; p = curve(O, d, L, (u(-.4, .4), -.75 * K['droop'], u(-.1, .3)), 6)
-        if not inn(p[-1], .03): return
-        m.rod(p, .0021, .001, BARKC, 4); n = int(K['n'] * u(.8, 1.25)); sd = n3(np.cross(p[-1] - p[0], A(u(-.3, .3), .3, 1)))
+                q = i / (n + .2); P, D = along(p, q); l = K['W'] * .55 * np.sin(np.pi * (q * .78 + .14)) * u(.85, 1.1)
+                for e in (-1, 1): m.leaf(P, sd * e + D * .45, up, l, l * .32, c * u(.88, 1.12), .15, .1, .55, 3)
+        else: m.leaf(O, d, up, L, K['W'] * u(.85, 1.15) * size, c, u(.05, .5), u(.1, .4), K['tip'], 4, edge=c * u(.9, 1.05), twist=u(-.5, .5))
+    base = A(.5, -.02, 0); fork = [A(.5 + u(-.03, .03), u(.08, .16), -.04), A(.5 + u(-.05, .05), u(.30, .40), -.04)]; m.rod(curve(base, (0, 1, -.08), .42, (u(-.2, .2), 0, 0)),   .0052, .004, BARKC)
+    for c, r in sorted(C, key=lambda q: q[0][2]):
+        f = fork[0 if c[1] < .45 else 1] if u() < .8 else fork[0]; d = c - f; mid = f + d * .55 + A(0, -.05 * abs(d[0]) * 2 + u(-.02, .02), u(-.02, .02)); T = np.linspace(0, 1, 9)[:, None]; m.ball = None
+        m.rod((1 - T) ** 2 * f + 2 * T * (1 - T) * mid + T ** 2 * (c + A(0, -.25 * r, 0)), .0032, .0014, BARKC, 4); tone = u(.86, 1.12); m.ball = (c, r); n = int(K['n'] * (r / K['r']) ** 1.7 * u(.85, 1.15)); young = R.random() < K['yp'] * 2.2; sq = u(.70, .92)
         for i in range(n):
-            t = .52 + .48 * (i + 1) / n if K.get('whorl') else .12 + .88 * (i + 1) / n; P, D = along(p, min(t, .999)); a = i * 2.4 + u(-.4, .4)
-            q = sd * np.cos(a) + np.cross(D, sd) * np.sin(a) if K.get('whorl') else sd * (1 if i % 2 else -1) + A(0, 0, u(-.2, .6)); q = q * u(.7, 1.1) + D * (.35 if i < n - 1 else 3)
-            if inn(P + n3(q) * K['L'] * .9, .012): leafy(P, q, tone, young and t > .45)
-    # a few leaders fan out from the base, each hung with side shoots all the way round
-    k = 8 + (seed % 2)
-    for i in range(k):
-        a = (i - (k - 1) / 2) / k * 2.0 + u(-.12, .12); L = (.96 - .30 * abs(a)) * u(.76, 1.0); z = (.32, -.10, .12)[i % 3]; p = curve((.5 + u(-.01, .01), 0, z * .2), (np.sin(a) * .9, np.cos(a), z + u(-.1, .1)), L, (np.sin(a) * .25 + u(-.2, .2), -.12 * abs(a), -z * .8), 9); m.rod(p, .0055, .0016, BARKC)
-        ns = int((K.get('sh', 14)) * (.45 + .75 * L))
-        for j in range(ns):
-            t = .20 + .80 * (j + u(0, .6)) / ns; P, D = along(p, min(t, .999)); e = 1 if j % 2 else -1; sd = A(D[1], -D[0], 0) * e
-            shoot(P, sd * u(.5, 1.) + D * u(.5, 1.1) + A(0, 0, u(-.45, .8)), K['tw'] * u(.7, 1.15) * (1.1 - .25 * t), u(.82, 1.18))
+            # leaves sit on the top and face of the clump and point out of it; some stray past the rim so no edge is round
+            yy = 1 - (i + .5) / n * 1.62; a = i * 2.39996 + seed; q = np.sqrt(max(0, 1 - yy * yy)); o = A(np.cos(a) * q, yy, np.sin(a) * q)
+            if o[2] < -.55: continue
+            fr = u(.12, 1.0) ** .5 * (1.26 if R.random() < .14 else 1); P = c + o * r * fr * A(1.08, sq, 1); h = K['hang']
+            if K.get('pin') or kind != 'C': d = o * A(1, .75, 1) + A(0, .15 - .55 * h * u(.3, 1.4), .12) + u(-.45, .45, 3)
+            else: d = o * A(.75, .35, .8) + A(0, -.75 * h * u(.5, 1.4), .1) + u(-.35, .35, 3)
+            leafy(P, d, n3(o * A(.7, .5, .7) + A(0, .55, .75) + u(-.35, .35, 3)), tone * u(.9, 1.1), young and o[1] > .1 or R.random() < K['yp'] * .4)
+            if R.random() < .05: m.rod([c, P], .0012, .0007, BARKC, 3)
+    # bare twig ends, a few poking out past the leaves
+    m.ball = None
+    for _ in range(5):
+        c, r = C[R.integers(len(C))]; d = n3(c - A(.5, .3, 0) + u(-.1, .1, 3)); e = c + d * r * u(1.1, 1.5)
+        if keep(e, .02): m.rod(curve(c, d, r * 1.4, u(-.5, .5, 3)), .0016, .0007, BARKC, 3)
     return m
 def frond(seed, dead=False):
     """coconut frond seen from above, 1 wide and 2 long: narrow hanging leaflets off a pale midrib"""
@@ -77,7 +89,7 @@ def frond(seed, dead=False):
             if R.random() < .025: continue
             k = u(.88, 1.06); d = A(e * 1., .52 + .75 * t + u(-.12, .12), u(-.25, .12)); y = R.random(); c = np.array((.088, .112, .026)) * u(.75, 1.25) * (1 + A(u(-.12, .16), 0, u(-.2, .2)))
             if y < .10: c = A(.17, .15, .040) * u(.8, 1.1)
-            if dead: c = A(.20, .135, .065) * u(.55, 1.2)
+            if dead: c = A(.155, .122, .080) * u(.55, 1.2)
             q = n3(d); L = l * k; L = min(L, (.485 - .006) / max(abs(q[0]), .3)); m.leaf(P + A(0, 0, .006), q + A(0, 0, .10), A(-.35 * e, 0, 1), L, .0215 * u(.85, 1.15), c, u(.25, .5) if not dead else u(.1, 1.), .55, .36, 7, edge=c * .92, twist=u(-.5, .5) if not dead else u(-1.5, 1.5))
     return m
 def nipa(seed):
@@ -104,17 +116,22 @@ JOBS = {'sprA-1': (spray, 'A', 11), 'sprA-2': (spray, 'A', 24), 'sprB-1': (spray
 
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.render.threads_mode = 'FIXED'; S.render.threads = 4; S.cycles.use_denoising = False; S.cycles.max_bounces = 3; S.cycles.pixel_filter_type = 'BOX'; S.cycles.filter_width = 1.0
 S.render.film_transparent = True; S.view_settings.view_transform = 'Raw'; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.render.image_settings.color_depth = '16'
-W = bpy.data.worlds.new('w'); S.world = W; W.use_nodes = True; W.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
+W = bpy.data.worlds.new('w'); S.world = W; W.use_nodes = True; t = W.node_tree; k_ = t.nodes['Background']; k_.inputs[0].default_value = (1, 1, 1, 1)
+# boughs are lit from above and in front, so every clump gets a bright top and a dark underside; the other cards keep an even sky
+tc = t.nodes.new('ShaderNodeTexCoord'); dt = t.nodes.new('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; ma = t.nodes.new('ShaderNodeMath'); ma.operation = 'MULTIPLY_ADD'; ma.use_clamp = False; mx = t.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; mx.inputs[1].default_value = .12
+t.links.new(tc.outputs['Generated'], dt.inputs[0]); t.links.new(dt.outputs['Value'], ma.inputs[0]); t.links.new(ma.outputs[0], mx.inputs[0]); t.links.new(mx.outputs[0], k_.inputs[1])
+def sky(up): dt.inputs[1].default_value = (0, .80, .60); ma.inputs[1].default_value = 1.35 if up else 0.; ma.inputs[2].default_value = .55 if up else 1.
 def mat(normal):
     m = bpy.data.materials.new('m'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o = t.nodes.new('ShaderNodeOutputMaterial'); L = t.links.new
     if normal:
-        g = t.nodes.new('ShaderNodeNewGeometry'); e = t.nodes.new('ShaderNodeEmission'); a = t.nodes.new('ShaderNodeVectorMath'); a.operation = 'MULTIPLY_ADD'; a.inputs[1].default_value = a.inputs[2].default_value = (.5, .5, .5); L(g.outputs['Normal'], a.inputs[0]); L(a.outputs[0], e.inputs[0]); L(e.outputs[0], o.inputs[0]); return m
+        g = t.nodes.new('ShaderNodeNewGeometry'); e = t.nodes.new('ShaderNodeEmission'); a = t.nodes.new('ShaderNodeVectorMath'); a.operation = 'MULTIPLY_ADD'; a.inputs[1].default_value = a.inputs[2].default_value = (.5, .5, .5); b = t.nodes.new('ShaderNodeAttribute'); b.attribute_name = 'g'; q = t.nodes.new('ShaderNodeVectorMath'); q.operation = 'SCALE'; q.inputs['Scale'].default_value = 1.5; e2 = t.nodes.new('ShaderNodeVectorMath'); z = t.nodes.new('ShaderNodeVectorMath'); z.operation = 'NORMALIZE'; L(b.outputs['Vector'], q.inputs[0]); L(g.outputs['Normal'], e2.inputs[0]); L(q.outputs[0], e2.inputs[1]); L(e2.outputs[0], z.inputs[0]); L(z.outputs[0], a.inputs[0]); L(a.outputs[0], e.inputs[0]); L(e.outputs[0], o.inputs[0]); return m
     v = t.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'c'; d = t.nodes.new('ShaderNodeBsdfDiffuse'); r = t.nodes.new('ShaderNodeBsdfTranslucent'); x = t.nodes.new('ShaderNodeMixShader'); x.inputs[0].default_value = .22; L(v.outputs[0], d.inputs[0]); L(v.outputs[0], r.inputs[0]); L(d.outputs[0], x.inputs[1]); L(r.outputs[0], x.inputs[2]); L(x.outputs[0], o.inputs[0]); return m
 MC, MN = mat(0), mat(1); cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.type = 'ORTHO'; cam.location = (0, 0, 5)
 for name, (f, *a) in JOBS.items():
     if only and name not in only: continue
     m = f(*a); P = np.concatenate(m.P); Q = np.concatenate(m.F); C = np.concatenate(m.C); me = bpy.data.meshes.new(name); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel().astype(np.float32)); me.loops.add(Q.size); me.loops.foreach_set('vertex_index', Q.ravel().astype(np.int32)); me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start', np.arange(0, Q.size, 4, dtype=np.int32)); me.update(); me.validate()
     at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.concatenate([C, np.ones((len(C), 1))], 1).ravel().astype(np.float32)); me.shade_smooth() if hasattr(me, 'shade_smooth') else None
+    gn = me.attributes.new('g', 'FLOAT_VECTOR', 'POINT'); gn.data.foreach_set('vector', np.concatenate(m.G).ravel().astype(np.float32)); sky(name.startswith('spr'))
     ob = bpy.data.objects.new(name, me); S.collection.objects.link(ob); tall = name.startswith('frond') or name == 'nipa'; cam.location = (.5, 1. if tall else .5, 5); cam.data.ortho_scale = 2. if tall else 1.; S.render.resolution_x = SIZE; S.render.resolution_y = SIZE * (2 if tall else 1)
     for k, M, n in (('c', MC, SPP), ('n', MN, 12)): me.materials.clear(); me.materials.append(M); S.cycles.samples = n; S.render.filepath = f'{out}/{name}_{k}.png'; bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(ob); print('GROWN', name, len(P), flush=True)
