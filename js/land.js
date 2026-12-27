@@ -3,13 +3,13 @@
   const { clamp, lerp, smooth, fbm, noise } = G;
   const river = G.river = z => 46 * Math.sin(z * .0095) + 22 * Math.sin(z * .021 + 1.3);
   G.camps = [{ x: 86, z: 14, a: .4 }, { x: -72, z: -20, a: 2.2 }, { x: -26, z: 152, a: 4 }, { x: 18, z: -168, a: 1.2 }];
-  const N = 1024, S = 512, ON = 512, OS = 4800; let HI, HO, JU, ED, PL, DI;
+  const N = 1024, S = 512, ON = 512, OS = 4800; let HI, HO, JU, ED, PL, DI, PA, PI;
   // plot kinds, from the baked map: 0 mirror water, 1 seedlings in water, 2 green rice, 3 ripe rice, 4 fallow mud, -1 not a paddy
   const at = (a, n, s, x, z) => { const u = clamp((x / s + .5) * n - .5, 0, n - 1.001), v = clamp((z / s + .5) * n - .5, 0, n - 1.001), i = u | 0, j = v | 0, p = u - i, q = v - j, k = j * n + i; return (a[k] * (1 - p) + a[k + 1] * p) * (1 - q) + (a[k + n] * (1 - p) + a[k + n + 1] * p) * q; };
   const inside = (x, z) => Math.abs(x) < 255 && Math.abs(z) < 255;
   G.h = (x, z) => inside(x, z) ? at(HI, N, S, x, z) : at(HO, ON, OS, x, z);
   G.jungle = (x, z) => inside(x, z) ? at(JU, N, S, x, z) : 1;
-  G.plot = (x, z) => { if (!inside(x, z)) return null; const k = ((z / S + .5) * N | 0) * N + ((x / S + .5) * N | 0), c = PL[k]; return c < 30 ? null : { kind: Math.min(4, (c - 40) / 40 | 0), rnd: ((c - 40) % 40) / 24, edge: ED[k] / 255 * 4 }; };
+  G.plot = (x, z) => { if (!inside(x, z)) return null; const k = ((z / S + .5) * N | 0) * N + ((x / S + .5) * N | 0), c = PL[k]; return c < 30 ? null : { kind: Math.min(4, (c - 40) / 40 | 0), rnd: ((c - 40) % 40) / 24, edge: ED[k] / 255 * 4, id: PI[k], ang: PA[k] / 256 * Math.PI }; };
   G.dirt = (x, z) => inside(x, z) ? at(DI, N, S, x, z) / 255 : 0;
   G.wetAt = (x, z) => { const p = G.plot(x, z); return G.h(x, z) < .1 || !!p && p.kind < 2 && p.edge > .9; };
   G.isOpen = (x, z) => G.h(x, z) > .7 && Math.hypot(x, z) < 225;
@@ -20,6 +20,9 @@
     const [h, f, o] = await Promise.all(['land_h', 'land_f', 'land_o'].map(pixels)), n = N * N; HI = new Float32Array(n); JU = new Float32Array(n); ED = new Uint8Array(n); PL = new Uint8Array(n); DI = new Uint8Array(n); HO = new Float32Array(ON * ON);
     for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; }
     for (let i = 0; i < ON * ON; i++) HO[i] = (o.data[i * 4] * 256 + o.data[i * 4 + 1]) / 65535 * 600 - 8;
+    // which way each plot lies: the bunds give two directions a right angle apart, the long side picks one. Rows of rice follow it
+    PA = new Uint8Array(n); PI = new Uint16Array(n); G.plots = []; const st = new Int32Array(n); for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || PI[s0]) continue; const id = G.plots.length + 1; let t = 0, e = 0, C = 0, D = 0, mx = 0, mz = 0, xx = 0, zz = 0, xz = 0; st[t++] = s0; PI[s0] = id; while (e < t) { const k = st[e++], i = k % N, j = k / N | 0; mx += i; mz += j; if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { const gx = ED[k + 1] - ED[k - 1], gz = ED[k + N] - ED[k - N], m = gx * gx + gz * gz; if (m > 200 && ED[k] < 250) { const x2 = (gx * gx - gz * gz) / m, y2 = 2 * gx * gz / m; C += x2 * x2 - y2 * y2; D += 2 * x2 * y2; } for (const q of [k - 1, k + 1, k - N, k + N]) if (PL[q] === c && !PI[q]) { PI[q] = id; st[t++] = q; } } }
+      mx /= t; mz /= t; let r = 0; for (let q = 0; q < t; q++) { const x = st[q] % N - mx, z = (st[q] / N | 0) - mz; xx += x * x; zz += z * z; xz += x * z; r = Math.max(r, x * x + z * z); } const a = Math.atan2(D, C) / 4, l = Math.atan2(2 * xz, xx - zz) / 2; let g = Math.abs(Math.cos(a - l)) > .707 ? a : a + Math.PI / 2; g = (g + 2 * Math.PI) % Math.PI; const b = Math.round(g / Math.PI * 256) & 255; for (let q = 0; q < t; q++) PA[st[q]] = b; G.plots.push({ id, kind: Math.min(4, (c - 40) / 40 | 0), x: ((mx + .5) / N - .5) * S, z: ((mz + .5) / N - .5) * S, r: Math.sqrt(r) * S / N + .5, ang: b / 256 * Math.PI, area: t * (S / N) ** 2 }); }
     // ground textures go into two array textures: colour (alpha = occlusion) and normal
     const names = ['grass', 'litter', 'mud', 'dirt', 'rice'], C = [], M = []; for (const k of names) { C.push((await pixels('gr_' + k + '_c')).data); M.push((await pixels('gr_' + k + '_n')).data); }
     const w = Math.round(Math.sqrt(C[0].length / 4)), pack = (L, srgb) => { const d = new Uint8Array(w * w * 4 * L.length); L.forEach((a, i) => d.set(a, i * w * w * 4)); const t = new THREE.DataArrayTexture(d, w, w, L.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
@@ -31,13 +34,13 @@
     fragmentShader: `varying vec2 u;uniform sampler2D uLand,uPlot;uniform mediump sampler2DArray uGC;${G.NOISE}vec3 av(float i){return textureLod(uGC,vec3(.5,.5,i),9.).rgb;}
     void main(){vec2 q=(u-.5)*512.;vec4 L=texture2D(uLand,u);float mac=fb(q*.031),mid=fb(q*.13+7.),dry=smoothstep(.42,.68,mac*.7+mid*.3);vec3 cg=av(0.)*mix(vec3(.86,.98,.8),vec3(1.62,1.24,.98),dry)*(.72+.56*mid);
       cg=mix(cg,av(1.)*vec3(.8,.95,.62),smoothstep(.35,.8,L.a)*.5);float wm=smoothstep(1.5,.4,L.r);cg=mix(cg,av(0.)*vec3(.95,1.05,.7)*.85,wm*.6);
-      float code=texture2D(uPlot,u).r*255.;if(code>30.&&L.g>.6){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;vec3 r=av(4.);if(kind<1.5)cg=r*vec3(1.45,1.5,.75);else if(kind<2.5)cg=r*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);else if(kind<3.5)cg=(r*.55+dot(r,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);}
+      float code=texture2D(uPlot,u).r*255.;if(code>30.&&L.g>.6){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;vec3 r=av(4.);if(kind<1.5)cg=r*vec3(1.45,1.5,.75);else if(kind<2.5)cg=r*mix(vec3(.98,1.02,.66),vec3(1.34,1.18,.70),rn)*(.75+.5*mid);else if(kind<3.5)cg=(r*.55+dot(r,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);}
       gl_FragColor=vec4(cg,1.);}` })); m.frustumCulled = false; sc.add(m); const o = r.getRenderTarget(); r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(o); U.uTint = { value: rt.texture }; };
 
   G.buildLand = (scene, low) => {
     const U = G.U, half = THREE.DataUtils.toHalfFloat;
     { const d = new Uint16Array(N * N * 4); for (let i = 0; i < N * N; i++) { d[i * 4] = half(HI[i]); d[i * 4 + 1] = half(ED[i] / 255 * 4); d[i * 4 + 2] = half(DI[i] / 255); d[i * 4 + 3] = half(JU[i]); } const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uLand = { value: t }; }
-    { const t = new THREE.DataTexture(PL, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; U.uPlot = { value: t }; }
+    { const d = new Uint8Array(N * N * 2); for (let i = 0; i < N * N; i++) { d[i * 2] = PL[i]; d[i * 2 + 1] = PA[i]; } const t = new THREE.DataTexture(d, N, N, THREE.RGFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; U.uPlot = { value: t }; }
     U.uGC = { value: G.gndC }; U.uGN = { value: G.gndN }; U.uCan = { value: null }; U.uFar = { value: null }; U.uRefl = { value: null }; U.uReflM = { value: new THREE.Matrix4() }; U.uReflOn = { value: 0 }; U.uFocus = { value: new THREE.Vector3() }; U.uWave = { value: G.tex.wave_n };
 
     // ---------- shared water look ----------
@@ -90,16 +93,18 @@
           vec3 clay=mix(vec3(.088,.056,.031),vec3(.160,.112,.070),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
-        float code=in_?texture2D(uPlot,uv).r*255.:0.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.30+(vn(q*1.45+5.)-.5)*.30+(mid-.5)*.35,inn=smoothstep(.62,1.0,ed);
-          vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
-          if(kind<1.5){float mudl=smoothstep(.50,.68,fb(q*.21+rn*40.)*.8+vn(q*1.3)*.2);mudl*=1.-.8*step(.5,uRain);vec3 silt=mix(vec3(.088,.074,.046),vec3(.120,.094,.058),fb(q*.13+rn*20.));fc=mix(mix(silt,cm*.62,.22),cm*vec3(1.05,.92,.74)*.9,mudl);fn=nM*.3*mudl;gWet=max(gWet,inn*(1.-mudl*.55*step(.5,rn)));// seedlings too far off to draw one by one: a green haze over the water, thin or drowned in places
-            float stand=smoothstep(.34,.60,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28)*(kind>.5?1.:.72);
-            float cov=stand*(1.-mudl*.6)*(kind>.5?.40:.22)*smoothstep(45.,120.,dist);
-            float weed=smoothstep(.60,.74,fb(q*.17+rn*77.))*smoothstep(.35,.6,vn(q*2.3))*.8;cov=max(cov,weed*.7);fc=mix(fc,mix(r.rgb*vec3(1.35,1.45,.80),vec3(.085,.125,.022),.4),cov);gWet*=1.-cov*.80;}
-          else if(kind<2.5){fc=r.rgb*mix(vec3(1.0,1.18,.62),vec3(1.42,1.34,.68),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.72,.80,.80),vec3(1.32,1.10,.86),smoothstep(.32,.68,pat));float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.085,.068,.040),thin*.75);gWet=max(gWet,inn*thin*.75);}
+        vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=smoothstep(.74,kind<1.5?.84:1.,ed);
+          float pa=pc.g*3.2125;vec2 pd=vec2(cos(pa),sin(pa));float rowc=dot(q,vec2(-pd.y,pd.x));vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
+          if(kind<1.5){ // still water over a puddled bed. The bed is uneven: shallows turn pale, and in some plots a few smears of mud stand clear
+            float bed=fb(q*.15+rn*40.)*.72+vn(q*.85+rn*9.)*.18+vn(q*3.3)*.10,lo=rn>.55?.64:.74,mudl=smoothstep(lo,lo+.03,bed),shal=smoothstep(lo-.16,lo,bed);
+            vec3 silt=mix(vec3(.064,.056,.036),vec3(.108,.085,.052),fb(q*.075+rn*20.));fc=mix(mix(silt,cm*.50,shal*.6),cm*vec3(.92,.84,.70)*.62,mudl);fn=nM*.8*mudl;gWet=max(gWet,inn*(1.-mudl*.55));
+            // seedlings too far off to draw one by one: rows of green haze over the water, thin or drowned in places
+            float stand=smoothstep(.30,.52,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28);float cov=kind>.5?stand*(1.-mudl*.6)*.42*smoothstep(60.,118.,dist)*(.8+.5*(sin(rowc*12.566)*.5+.5)*smoothstep(170.,70.,dist)):0.;
+            float weed=rn>.3&&rn<.7?smoothstep(.62,.70,fb(q*.13+rn*77.)*.7+vn(q*1.9)*.3)*smoothstep(1.9,.9,ed+vn(q*.4)*1.2)*.75:0.;cov=max(cov,weed);fc=mix(fc,mix(r.rgb*vec3(1.05,1.10,.66),vec3(.070,.098,.024),.45),cov);gWet*=1.-cov*.72;}
+          else if(kind<2.5){fc=r.rgb*mix(vec3(.98,1.02,.66),vec3(1.34,1.18,.70),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.74,.80,.82),vec3(1.24,1.10,.88),smoothstep(.32,.68,pat));fc*=1.-(.5-.5*sin(rowc*14.96))*.34*smoothstep(150.,60.,dist);float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.075,.062,.038),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
-          c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
+          if(kind<1.5)c*=mix(1.,.50,smoothstep(.30,.76,ed));c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
         gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
         float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
@@ -109,8 +114,8 @@
         .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse*=gFarS;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=gOcc;')
         .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
-          vec4 rf=mirrorSoft(vW,V,n,.010+.030*br+.03*uRain,1.2+br*1.2);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.12+.035,0.,1.)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
+          vec4 rf=mirrorSoft(vW,V,n,.007+.026*br+.03*uRain,.5+br*1.6);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.75+.085,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
@@ -132,7 +137,7 @@
         // thick with silt: broad plumes of paler and greener water, lit through the faces of the ripples
         float pl=fb(vec2(rx*.075,q.y*.02-t*.022)+31.),pf=fb(vec2(rx*.4+n2.x*.6,q.y*.11-t*.07));vec3 silt=uWater*mix(vec3(.62,.72,.60),vec3(.98,.90,.78),smoothstep(.3,.7,pl))*(.84+.30*pf);vec2 ws=n2*.35*wn+n3*.55*wn*k3+(n4+n5)*.5*wn*k4;silt*=clamp(1.-dot(ws,normalize(uSun.xz+1e-3))*.30,.6,1.5);vec3 bed=vec3(.075,.052,.031)*(.6+.8*vn(q*1.7));vec3 body=mix(bed,silt,1.-exp(-dep*3.2))*lt;
         float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*uGlow*(1.-rf.a)*far_;}
-        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.10+mix(.055,.15,rf.a),0.,1.))+sp;
+        body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.45+mix(.085,.17,rf.a),0.,.97))+sp;
         // the bridge posts: a dark line where each one stands in the water and a short broken wake below it
         {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;if(a.y>0.){float w=.10+a.y*.20,e=abs(abs(a.x)-w);float k=exp(-e*e*260.)*exp(-a.y*.55)*(.35+.9*vn(vec2(a.x*5.,a.y*3.-t*2.4)));c+=lt*vec3(.30,.27,.21)*k*.55;}}}}
         // scum lines that drift with the current, and a thin lapping edge
