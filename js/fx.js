@@ -164,7 +164,7 @@
         vec3 nb=(tm(texture2D(t,vU+vec2(px.x,0.)).rgb)+tm(texture2D(t,vU-vec2(px.x,0.)).rgb)+tm(texture2D(t,vU+vec2(0.,px.y)).rgb)+tm(texture2D(t,vU-vec2(0.,px.y)).rgb))*.25;x*=1.+clamp((dot(tm(m)-nb,vec3(.333)))*1.1,-.09,.09);
         x+=(texture2D(b0,vU).rgb*.36+texture2D(b1,vU).rgb*.30+texture2D(b2,vU).rgb*.28)*uBloom;x=aces(x*uExp*1.32);
         x=pow(x,vec3(.4545));float l=dot(x,vec3(.3,.59,.11));float hot=smoothstep(.10,.42,x.r-x.b)*smoothstep(-.02,.10,x.r-x.g)*uNt;x=mix(vec3(l),x,mix(uSat,1.12,hot)-uLow*.5);{float nk=uNt*smoothstep(.62,.14,l)*(1.-hot);x=mix(x,l*vec3(.80,.97,1.16),nk*.72)*(1.-.06*nk);}x=mix(x,x*x*(3.-2.*x),.22);x=mix(x*vec3(.97,1.01,1.03),x*vec3(1.025,1.,.97),smoothstep(.15,.75,l))+vec3(.008,.008,.006);
-        x*=1.-smoothstep(.16,.72,r)*.32;x=mix(x,vec3(.55,.05,.02),smoothstep(.06,.5,r)*uHurt);
+        x*=1.-smoothstep(.16,.72,r)*.32;x=mix(x,vec3(.5,.04,.015),smoothstep(.26,.62,r)*uHurt);
         x+=(h(vU*vec2(913.,517.)+fract(uTime*7.3)*31.)-.5)*.026;gl_FragColor=vec4(x,1.);}`);
     const pass = (m, rt) => { tri.material = m; renderer.setRenderTarget(rt); renderer.render(sc, cam); }, sv = new V3();
     G.post = { comp, bloom: true, ao: !low, rays: true, size(w, h) { main.setSize(w, h); G.reflect.size(w, h); lit.setSize(w, h); const S = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); b.forEach((t, i) => S(t, [4, 4, 8, 8, 20, 20][i])); r.forEach(t => S(t, 4)); ao.forEach(t => S(t, 2)); bright.uniforms.px.value.set(1 / w, 1 / h); comp.uniforms.px.value.set(1 / w, 1 / h); aoM.uniforms.px.value.set(2 / w, 2 / h); comp.uniforms.uAsp.value = mask.uniforms.uAsp.value = w / h; DU.uRes.value.set(w, h); },
