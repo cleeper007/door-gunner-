@@ -7,7 +7,8 @@
   const U = G.U = {
     uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, .2, -1) }, uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) },
     uSky: { value: null }, uSkyK: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: C(0) }, uGlow: { value: 1 }, uDisc: { value: .997 }, uCloud: { value: .4 }, uCloudLit: { value: C(0) }, uCloudDark: { value: C(0) }, uStars: { value: 0 },
-    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] }
+    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
+    uBurn: { value: [0, 1, 2].map(() => new THREE.Vector4(9e3, 9e3, 9e3, 9e3)) }, uBurnK: { value: [0, 0, 0] } // strips burnt by napalm: ends of each strip, and how far gone it is
   };
   // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
   G.moods = {
@@ -42,10 +43,11 @@
   #endif`;
   CH.lights_fragment_begin = CH.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\ndirectLight.color *= cloudShade();\n#endif');
   // every built-in material goes through this so it gets the shared uniforms
-  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
+  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uBurn', 'uBurnK']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
-  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*pow(d,-1.25)*w*w*max(dot(n,v/d)*(1.-wrap)+wrap,0.)*.3183);}return s;}
+  G.BURNLIB = 'uniform vec4 uBurn[3];uniform float uBurnK[3];float burnAt(vec2 q,float j){float b=0.;for(int i=0;i<3;i++){vec2 a=uBurn[i].xy,d=uBurn[i].zw-a;float t=clamp(dot(q-a,d)/max(dot(d,d),.01),0.,1.);b=max(b,smoothstep(16.,9.,distance(q,a+d*t)+j)*uBurnK[i]);}return b;}';
+  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*pow(d,i>1?-1.6:-1.25)*(i>1?2.6:1.)*w*w*max(dot(n,v/d)*(1.-wrap*(i>1?.35:1.))+wrap*(i>1?.35:1.),0.)*.3183);}return s;}
   vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.022+pow(a,k*.5)*.0014+pow(a,k*.10)*.00022);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };

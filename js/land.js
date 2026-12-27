@@ -68,7 +68,7 @@
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNw=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
-        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
+        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}${G.BURNLIB}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
         // each layer is sampled twice at different turns and sizes so the tile never shows
         vec4 lay(float i,vec2 q,float s,float k,out vec2 n){vec2 a=q/s,b=mat2(.809,.588,-.588,.809)*q/(s*1.73)+.37;vec4 A=texture(uGC,vec3(a,i)),B=texture(uGC,vec3(b,i));vec2 na=texture(uGN,vec3(a,i)).xy*2.-1.,nb=mat2(.809,-.588,.588,.809)*(texture(uGN,vec3(b,i)).xy*2.-1.);float m=smoothstep(.35,.65,k+(A.a-B.a)*.5);n=mix(na,nb,m);return mix(A,B,m);}`)
         .replace('#include <color_fragment>', `{
@@ -93,23 +93,24 @@
           vec3 clay=mix(vec3(.088,.056,.031),vec3(.160,.112,.070),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
-        vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=smoothstep(.74,kind<1.5?.84:1.,ed);
+        vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=kind<1.5?smoothstep(.86,.93,ed):smoothstep(.74,1.,ed);
           float pa=pc.g*3.2125;vec2 pd=vec2(cos(pa),sin(pa));float rowc=dot(q,vec2(-pd.y,pd.x));vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
           if(kind<1.5){ // still water over a puddled bed. The bed is uneven: shallows turn pale, and in some plots a few smears of mud stand clear
             float bed=fb(q*.15+rn*40.)*.72+vn(q*.85+rn*9.)*.18+vn(q*3.3)*.10,lo=rn>.55?.57:.66,mudl=smoothstep(lo,lo+.03,bed),shal=smoothstep(lo-.16,lo,bed);
             // stirred silt hangs in clouds, brown where it is thick, and the harrow leaves soft lines along the plot
             float cl1=smoothstep(.28,.72,fb(q*.11+rn*20.+fb(q*.06+rn*7.)*1.6)),hr=vn(vec2(rowc*1.9,dot(q,pd)*.16)+rn*30.);
-            vec3 silt=mix(vec3(.088,.066,.036),vec3(.215,.150,.082),cl1*.75+hr*.30-.03);silt*=1.-.35*smoothstep(.02,.0,abs(hr-.42))*.6;fc=mix(mix(silt,cm*.50,shal*.6),cm*vec3(.92,.84,.70)*.62,mudl);fn=nM*.8*mudl;gWet=max(gWet,inn*(1.-mudl*.55));
+            vec3 silt=mix(vec3(.070,.052,.028),vec3(.165,.116,.063),cl1*.8+hr*.22-.03);fc=mix(mix(silt,cm*.50,shal*.6),cm*vec3(.92,.84,.70)*.62,mudl);fn=nM*.8*mudl;gWet=max(gWet,inn*(1.-mudl*.55));
             // seedlings too far off to draw one by one: rows of green haze over the water, thin or drowned in places
             float stand=smoothstep(.30,.52,fb(q*.085+rn*31.)*.72+fb(q*.33+rn*9.)*.28);float cov=kind>.5?stand*(1.-mudl*.6)*.42*smoothstep(60.,118.,dist)*(.8+.5*(sin(rowc*12.566)*.5+.5)*smoothstep(170.,70.,dist)):0.;
             float weed=rn>.3&&rn<.7?smoothstep(.62,.70,fb(q*.13+rn*77.)*.7+vn(q*1.9)*.3)*smoothstep(1.9,.9,ed+vn(q*.4)*1.2)*.75:0.;cov=max(cov,weed);fc=mix(fc,mix(r.rgb*vec3(1.05,1.10,.66),vec3(.070,.098,.024),.45),cov);gWet*=1.-cov*.72;}
           else if(kind<2.5){fc=r.rgb*mix(vec3(.98,1.02,.66),vec3(1.34,1.18,.70),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.74,.80,.82),vec3(1.24,1.10,.88),smoothstep(.32,.68,pat));fc*=1.-(.5-.5*sin(rowc*14.96))*.34*smoothstep(150.,60.,dist);float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.075,.062,.038),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
-          if(kind<1.5)c*=mix(1.,.50,smoothstep(.30,.76,ed));c=mix(c,fc,inn);nn=mix(nn,fn,inn);}
+          if(kind<1.5)c*=mix(1.,.34,smoothstep(.40,.84,ed));c=mix(c,fc,inn);nn=mix(nn,fn,inn);if(kind<1.5)gNw=normalize(mix(gNw,vec3(0.,1.,0.),inn*.96));}
         gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
         float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
+        {float bn=burnAt(q,(mic-.5)*6.+(vn(q*1.3)-.5)*4.+(vn(q*3.1)-.5)*2.);if(bn>.01)c=mix(c,vec3(.020,.017,.014)*(.6+.9*vn(q*2.3))+c*.10,bn*.92*(1.-min(gWet*1.4,1.)));}
         nn*=smoothstep(230.,40.,dist)*.9;gNw=normalize(gNw+vec3(nn.x,0.,-nn.y)*(1.-gWet));
         vec4 cn=in_?texture2D(uCan,uv):vec4(0.);gOcc=1.-.62*cn.r;gFarS=in_?mix(1.,texture2D(uFar,uv).r,smoothstep(88.,106.,max(abs(q.x-uFocus.x),abs(q.y-uFocus.z)))):mix(.5,1.,hill*0.+.5);
         diffuseColor.rgb=c;}`).replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);')
@@ -117,7 +118,7 @@
         .replace('#include <opaque_fragment>', `if(gWet>.01){vec3 V=-normalize((vec4(vFogV,0.)*viewMatrix).xyz);vec2 p=vW.xz;float br=smoothstep(.35,.7,vn(p*.04+uTime*.05));vec2 rp=(wv(p*.21+uTime*vec2(.012,.02))*.6+wv(p*.53-uTime*vec2(.02,.013))*.4)*(.005+.016*br+uRain*.03);vec2 rq=vec2(0.);if(uRain>.5){rq=rings(p,uTime);rp+=rq*.40*smoothstep(95.,25.,length(vFogV));}
           vec3 n=normalize(vec3(rp.x,1.,rp.y)+(gNw-vec3(0.,1.,0.))*.25);vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
           vec4 rf=mirrorSoft(vW,V,n,.007+.026*br+.03*uRain,.5+br*1.6);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
-          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*1.75+.055,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
+          sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*2.3+.09,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
 
