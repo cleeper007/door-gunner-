@@ -90,7 +90,7 @@ async function serve() {
   const fresh = s => { s.busy = true; return s.ready = load(s).catch(e => { s.log.push('LOAD FAILED ' + e.message); s.stamp = 0; }).then(() => { s.busy = false; }); };
   for (let i = 0; i < N; i++) { const s = {}; pool.push(s); fresh(s); }
   // files changed: reload every idle page, once things have been quiet for a moment
-  let tm; const poke = () => { clearTimeout(tm); tm = setTimeout(() => { stamp++; for (const s of pool) if (!s.busy) fresh(s); }, 500); };
+  let tm; const poke = () => { stamp++; /* stale at once, so a job sent straight after a save cannot get an old page */ clearTimeout(tm); tm = setTimeout(() => { for (const s of pool) if (!s.busy) fresh(s); }, 500); };
   for (const d of ['js', 'css', 'models', 'tex', '.']) if (fs.existsSync(path.join(ROOT, d))) fs.watch(path.join(ROOT, d), (e, f) => { if (d !== '.' || f === 'index.html') poke(); });
   let idle = Date.now(); setInterval(() => { if (!pool.some(s => s.busy) && Date.now() - idle > 24e5) Promise.all(pool.map(s => s.b && s.b.close())).finally(() => process.exit(0)); }, 60000);
   const save = (f, u) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); };
