@@ -89,8 +89,13 @@
         // damp and darker toward the waterline
         c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=smoothstep(.45,.0,vW.y)*.6;
         // cut banks: rain grooves down the face, bedding bands, a dark undercut below the turf
-        {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01){vec4 k1=lay(2.,vec2(q.x+q.y,vW.y*2.2+q.x*.3),5.,mic,nM);float gv=fb(vec2(q.x*.9+q.y*.35,q.y*.9-q.x*.35)),gf=vn(q*3.1),bd=vn(vec2(vW.y*4.+mid*3.,mac*6.));
-          vec3 clay=mix(vec3(.088,.056,.031),vec3(.160,.112,.070),gv*.75+bd*.25)*(.62+.5*gf)*(.55+1.1*k1.a);float turf=smoothstep(.45,.75,vn(q*1.1+9.)*.6+mid*.5+(vW.y-1.5)*.35-.1);clay=mix(clay,cg*.8,turf*.75);c=mix(c,clay,bank*.85);nn+=nM*bank*.9;}}
+        {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01){
+          // the face is textured from the side, whichever way it looks, and never from above, which would drag every grain down it
+          vec3 aw=pow(abs(gNw)+.001,vec3(4.));aw/=aw.x+aw.y+aw.z;vec2 nx,nz,ny;vec4 kx=lay(2.,vec2(vW.z,vW.y*1.25),3.4,mic,nx),kz=lay(2.,vec2(vW.x+17.,vW.y*1.25),3.4,mic,nz),ky=lay(3.,q,3.1,mic,ny),k1=kx*aw.x+kz*aw.z+ky*aw.y;vec2 kn=nx*aw.x+nz*aw.z+ny*aw.y;
+          // it falls away in slabs: wide bays and shoulders, thin bedding that wanders, short gullies that start and stop, and wet earth low down
+          float along=q.x*.8+q.y*.6,sl=fb(q*.16+vec2(3.,vW.y*.10)),bd=vn(vec2(vW.y*3.1+fb(q*.12)*5.,along*.10))*.6+vn(vec2(vW.y*8.5+fb(q*.2+5.)*6.,along*.22))*.4,gu=smoothstep(.55,.80,vn(vec2(along*.85+vW.y*.5,vW.y*.55+sl*4.)))*smoothstep(.42,.62,sl),pk=vn(q*2.3+vW.y*2.7)*.5+vn(q*5.9-vW.y*6.1)*.5;
+          vec3 clay=mix(vec3(.070,.044,.026),vec3(.165,.110,.064),clamp(sl*1.5-.25,0.,1.));clay=mix(clay,vec3(.120,.098,.070),smoothstep(.55,.75,bd)*.55);clay*=.62*(.18+1.65*k1.a*k1.a+.35*k1.a)*(.42+1.15*pk)*(1.-.6*gu)*mix(.55,1.,smoothstep(.25,1.5,vW.y+sl));
+          float turf=smoothstep(.44,.62,vn(q*.75+9.)*.40+pk*.30+sl*.42+(vW.y-1.3)*.16-steep*.12);clay=mix(clay,mix(cg*.7,cl*.8,smoothstep(.4,.6,sl))*(.40+.9*pk),turf*.94);c=mix(c,clay,bank*.92);nn=mix(nn,kn*2.2+vec2(pk-.5,bd-.5)*1.1,bank*.85);}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
         vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=kind<1.5?smoothstep(.86,.93,ed):smoothstep(.74,1.,ed);

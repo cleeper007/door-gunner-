@@ -7,7 +7,7 @@
   const U = G.U = {
     uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, .2, -1) }, uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) },
     uSky: { value: null }, uSkyK: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: C(0) }, uGlow: { value: 1 }, uDisc: { value: .997 }, uCloud: { value: .4 }, uCloudLit: { value: C(0) }, uCloudDark: { value: C(0) }, uStars: { value: 0 },
-    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
+    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uFSh: { value: new THREE.Vector2() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
     uBurn: { value: [0, 1, 2].map(() => new THREE.Vector4(9e3, 9e3, 9e3, 9e3)) }, uBurnK: { value: [0, 0, 0] } // strips burnt by napalm: ends of each strip, and how far gone it is
   };
   // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
@@ -42,13 +42,17 @@
   CH.fog_fragment = `#ifdef USE_FOG
     {vec3 fd=normalize((vec4(vFogV,0.)*viewMatrix).xyz);gl_FragColor.rgb=airFog(gl_FragColor.rgb,fd,length(vFogV));}
   #endif`;
-  CH.lights_fragment_begin = CH.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\ndirectLight.color *= cloudShade();\n#endif');
+  CH.lights_fragment_begin = CH.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\ndirectLight.color *= cloudShade();\n#endif')
+    // on flare nights the one shadow map is thrown from the flare instead of the moon: uFSh says how strongly each of the two flares uses it
+    .replace('IncidentLight directLight;', 'IncidentLight directLight;\nfloat flSh=1.;\n#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0\nif(receiveShadow&&uFSh.x+uFSh.y>.004){DirectionalLightShadow fs_=directionalLightShadows[0];flSh=getShadow(directionalShadowMap[0],fs_.shadowMapSize,fs_.shadowBias,fs_.shadowRadius,vDirectionalShadowCoord[0]);}\n#endif')
+    .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n#if UNROLLED_LOOP_INDEX == 3\ndirectLight.color*=mix(1.,flSh,uFSh.x);\n#elif UNROLLED_LOOP_INDEX == 4\ndirectLight.color*=mix(1.,flSh,uFSh.y);\n#endif');
+  CH.lights_pars_begin = 'uniform vec2 uFSh;\n' + CH.lights_pars_begin;
   // every built-in material goes through this so it gets the shared uniforms
-  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uBurn', 'uBurnK']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
+  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uFSh', 'uBurn', 'uBurnK']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
   G.BURNLIB = 'uniform vec4 uBurn[3];uniform float uBurnK[3];float burnAt(vec2 q,float j){float b=0.;for(int i=0;i<3;i++){vec2 a=uBurn[i].xy,d=uBurn[i].zw-a;float t=clamp(dot(q-a,d)/max(dot(d,d),.01),0.,1.);b=max(b,smoothstep(16.,9.,distance(q,a+d*t)+j)*uBurnK[i]);}return b;}';
-  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*pow(d,i>1?-1.6:-1.25)*(i>1?2.6:1.)*w*w*max(dot(n,v/d)*(1.-wrap*(i>1?.35:1.))+wrap*(i>1?.35:1.),0.)*.3183);}return s;}
+  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 gFK=vec3(1.);\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*gFK[i]*pow(d,i>1?-1.6:-1.25)*(i>1?2.6:1.)*w*w*max(dot(n,v/d)*(1.-wrap*(i>1?.35:1.))+wrap*(i>1?.35:1.),0.)*.3183);}return s;}
   vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.022+pow(a,k*.5)*.0014+pow(a,k*.10)*.00022);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };
@@ -122,6 +126,11 @@
       U.uSunL.value.setRGB(...m.sunL); U.uHemS.value.setRGB(...m.hemS); U.uHemG.value.setRGB(...m.hemG); U.uAmbL.value.setRGB(...m.hemS).lerp(U.uHemG.value, .25); rain.visible = !!m.rain; for (const b of G.bladeMats) b.color.setScalar(m.stars ? .10 : m.rain ? .6 : 1);
       sun.color.setRGB(...m.sunL.map(c => c / L)); sun.intensity = L * Math.PI; hemi.color.setRGB(...m.hemS); hemi.groundColor.setRGB(...m.hemG); hemi.intensity = Math.PI; G.lightDir = v.clone(); if (v.y < .2) { G.lightDir.y = .2; G.lightDir.normalize(); } G.bakeFar(renderer);
       if (!pm) pm = new THREE.PMREMGenerator(renderer); if (G.envRT) G.envRT.dispose(); G.envRT = pm.fromScene(envS, .02, .1, 50); scene.environment = G.envRT.texture; };
-    G.focusLight = (x, z) => { U.uFocus.value.set(x, 0, z); const s = 220 / 2048 * 4; x = Math.round(x / s) * s; z = Math.round(z / s) * s; sun.target.position.set(x, 0, z); sun.position.copy(G.lightDir).multiplyScalar(300).add(sun.target.position); };
+    G.focusLight = (x, z) => { U.uFocus.value.set(x, 0, z); const s = 220 / 2048 * 4; x = Math.round(x / s) * s; z = Math.round(z / s) * s; sun.target.position.set(x, 0, z); sun.position.copy(G.lightDir).multiplyScalar(300).add(sun.target.position); shadowEye(sun.shadow.camera = moonCam, 0); if (flareK > 0) flareSun(x, z); };
+    // a burning flare takes over the shadow map from the moon. It hangs low, so it needs a wide open eye rather than a parallel one
+    const moonCam = sun.shadow.camera, flareCam = new THREE.PerspectiveCamera(115, 1, 14, 230); let flareK = 0; const flareP = new THREE.Vector3();
+    const shadowEye = (c, k) => { sun.shadow.bias = k ? -.0009 : -.0006; if (G.mood) sun.intensity = Math.max(...G.mood.sunL) * Math.PI * (1 - .8 * k); };
+    const flareSun = (x, z) => { sun.position.copy(flareP); sun.target.position.set((x + flareP.x * 2) / 3, 0, (z + flareP.z * 2) / 3); shadowEye(sun.shadow.camera = flareCam, flareK); };
+    G.flareShadow = (i, p, k) => { flareK = lowPower ? 0 : k; U.uFSh.value.set(i ? 0 : flareK, i ? flareK : 0); if (p) flareP.copy(p); };
   };
 }
