@@ -10,6 +10,7 @@ import os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt, iirpeak, lfilter
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '../../audio/voice'); SR = 16000
+# "Lead" has to be sent to the voice as /liːdz/ or it comes back as the metal
 # name: (take, start, end, who). Times are roughly the gaps between lines, in seconds
 LINES = dict(
     start_1=('start', 0, 2.38, 'pilot'), start_2=('start', 2.38, 4.46, 'pilot'), start_3=('start', 4.46, 9, 'pilot'),
@@ -18,8 +19,8 @@ LINES = dict(
     low_1=('low', 0, 2.94, 'pilot'), low_2=('low', 2.94, 4.86, 'pilot'), crash_1=('low', 4.86, 7.42, 'pilot'), crash_2=('low', 7.42, 12, 'pilot'),
     warn_1=('alarm', .3, 3.5, 'pilot'), go_1=('alarm', 3.5, 5.12, 'pilot'), hit_1=('alarm', 5.12, 7.0, 'pilot'), hit_2=('alarm', 7.0, 12, 'pilot'),
     clear_1=('clear', 0, 2.56, 'pilot'), clear_2=('clear', 2.56, 9, 'pilot'),
-    talk_1=('lead', 0, 3.0, 'lead'), may_1=('lead', 3.0, 9, 'lead'),
-    nap_1=('phantom', 0, 2.70, 'phantom'), nap_2=('phantom', 2.70, 5.62, 'phantom'), run_1=('phantom', 5.62, 7.84, 'phantom'), run_2=('phantom', 7.84, 12, 'phantom'))
+    talk_1=('lead', 0, 3.0, 'lead'), may_1=('lead_down', 0, 12, 'lead'),
+    nap_1=('phantom', 0, 2.70, 'phantom'), nap_2=('phantom', 2.70, 5.62, 'phantom'), run_1=('phantom', 5.62, 7.84, 'phantom'), run_2=('phantom_in', 0, 12, 'phantom'))
 db = lambda v: 10 ** (v / 20)
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).astype(float)
 def band(x, lo, hi, n=4): return sosfilt(butter(n, [lo, hi], 'band', fs=SR, output='sos'), x)
