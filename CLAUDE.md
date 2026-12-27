@@ -11,6 +11,8 @@ Everything is in `tools/`, and `tools/README.md` has the details. Node with Play
 | See what a change looks like | `node tools/studio/studio.js run OUTDIR "sortie:1,skip:3,shot:name" "free:haze,cam:river:-20/28/20/-60/0/60/54"` |
 | Check nothing else changed by accident | `node tools/studio/studio.js look`, and `look --save` once the change is wanted |
 | Check for flicker | the studio word `strip:NAME:6` |
+| Look at many pictures at once, or zoom in | add `--sheet` to a `run`, or `studio.js sheet OUT.png a.png b.png@x/y/w/h` |
+| See how heavy a view is to draw | the studio word `cost:NAME` |
 | Click through menus or the phone layout | the studio words `page`, `press`, `drag`, `key`, `touch` |
 | Measure difficulty | `node tools/studio/studio.js play --runs 4 --skill .6` |
 | Film a clip | the studio word `clip:NAME:4` |
@@ -21,6 +23,7 @@ Run the studio with no arguments for the full list of words. Add a line to `tool
 
 - Drawing runs on the CPU here, about a second a frame, so frame rate measured in this container means nothing.
 - Split pictures across several jobs in one `run`. Four are taken at once. Keep any one job under about eight pictures.
+- A mistake in shader code draws a black picture. The studio prints `SHADER ERROR` with the line. Never put a `//` comment inside a one-line shader string: it swallows the rest.
 - Look at the pictures. Passing checks do not mean it looks right.
 
 ## Where things are

@@ -23,6 +23,9 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 
     node tools/studio/studio.js run out "sortie:2,skip:4,shot:river" "free:night,cam:valley:-20/28/20/-60/0/60/54"
     node tools/studio/studio.js run out "sortie:1,skip:2,strip:still:6"             flicker, with numbers
+    node tools/studio/studio.js run out "sortie:1,skip:5,cost:canal"                draw calls and triangles, since time measured in a container means nothing
+    node tools/studio/studio.js run out job job job --sheet                         and lay every picture out on out/sheet.png
+    node tools/studio/studio.js sheet big.png a.png b.png@600/620/400/225 --cols 2  any pictures side by side, @x/y/w/h zooms in
     node tools/studio/studio.js run out "sortie:1,fire,clip:burst:3"                a short film
     node tools/studio/studio.js run out "touch,sortie:1,press:Fire,page:phone"      the phone layout
     node tools/studio/studio.js look                                                compare with the saved pictures

@@ -23,6 +23,7 @@
      skip:SECONDS         let the game run on without drawing
      shot:NAME            take a picture as it stands
      strip:NAME:COUNT[:ms]   COUNT frames in a row (default 33 ms apart) plus NAME_diff.png, and prints how much each pixel flickers
+     cost:NAME                 how heavy this view is to draw: calls, triangles, shaders. The one measure of speed that means anything in here
      shimmer:NAME:px/py/pz/tx/ty/tz/fov   after free: six frames from a camera that drifts 1 cm a frame, so whatever jumps is true shimmer
      fire | hold          squeeze or let go of the trigger;   zoom | zoom:0;   nade  throws a grenade;   napalm  calls the jet
      boom:KIND[:AWAY[:SIZE]]   sets off a burst where the camera can see it. KIND is air, water, land or fuel
@@ -112,6 +113,8 @@ async function serve() {
       else if (k === 'shimmer') { const L = []; for (let j = 0; j < 6; j++) L.push(await p.evaluate(a => __cam(...a), [num(r[0]), j + 1])); save(f(n), L[0]); const d = await p.evaluate(L => __diff(L), L); save(f(n + '_diff'), d.png); say.push(`${n}: shimmer mean ${d.mean.toFixed(2)}/255, ${(d.hot * 100).toFixed(2)}% of pixels jump`); }
       else if (k === 'intro') { await p.evaluate(() => { __seed(5); G.debug.begin(true); }); await p.waitForTimeout(900); await p.evaluate(() => { for (let i = 0; i < 12; i++) __fr(33); }); }
       else if (k === 'at') { await p.evaluate(t => { const r = G.post.render; G.post.render = () => {}; let n = 0; while (G.debug.intro.t < t - .034 && n++ < 2000) __fr(33.33); G.post.render = r; }, +n); fs.mkdirSync(out, { recursive: true }); await p.evaluate(() => __fr(33.33)); await p.screenshot({ path: f(r[0] || 'i' + n) }); }
+      else if (k === 'cost') say.push(`${v || 'here'}: ` + await p.evaluate(() => { const R = G.debug.renderer, I = R.info; I.autoReset = false; const one = () => { I.reset(); __fr(33.33); return [I.render.calls, I.render.triangles]; }, a = one(), b = one(); I.autoReset = true; const hi = a[1] > b[1] ? a : b, lo = a[1] > b[1] ? b : a, m = n => (n / 1e6).toFixed(2) + ' million';
+        return `${hi[0]} draw calls and ${m(hi[1])} triangles on a frame that redraws shadows, ${lo[0]} and ${m(lo[1])} on one that does not. ${I.programs.length} shaders, ${I.memory.textures} textures, ${I.memory.geometries} meshes`; }));
       else if (k === 'js') { const o = await p.evaluate(c => { const v = (0, eval)(c); return v === undefined ? null : JSON.stringify(v); }, v.replace(/;;/g, ',')); if (o) say.push(o); }
       else if (k === 'fire' || k === 'hold') await p.evaluate(on => { G.debug.inp.fire = on; }, k === 'fire');
       else if (k === 'zoom') await p.evaluate(on => { G.debug.inp.zoom = !!on; }, +(v || 1)); else if (k === 'nade') await p.evaluate(() => { G.debug.S.nadeT = 0; G.debug.nade(); }); else if (k === 'napalm') await p.evaluate(() => { G.debug.S.nap = 1; G.debug.napalm(); });
