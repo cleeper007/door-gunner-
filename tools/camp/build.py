@@ -253,17 +253,27 @@ def cart():
         pole(T(-1.35, .84, s * .50), T(3.1, .80, s * .42), .05, WOOD, w * .9); [pole(T(-1.1 + i * .5, .90, s * .60), T(-1.12 + i * .5, 1.5, s * .72), .022, sides=4, seg=1) for i in range(5)]; pole(T(-1.3, 1.45, s * .72), T(1.1, 1.45, s * .72), .025, sides=5); c = T(0, .80, s * .88) * (1, 0, 1) + (0, .78, 0); n = 18; P = [c + (math.cos(i / n * 6.2832) * .74, math.sin(i / n * 6.2832) * .74, 0) for i in range(n + 1)]
         V = [c + ((.80 if o else .68) * math.cos(i / n * 6.2832), (.80 if o else .68) * math.sin(i / n * 6.2832), zz * .04) for i in range(n + 1) for o, zz in ((1, 1), (0, 1), (0, -1), (1, -1), (1, 1))]; add(V, gridF(5, n + 1), [(k * .08, i / n * 4) for i in range(n + 1) for k in range(5)], WOOD, w * .85); lathe([(0, -.12), (.10, -.12), (.12, 0), (.10, .12), (0, .12)], c, 8, WOOD, w * .7, M=rot(math.pi / 2)); [pole(c, c + (math.cos(a) * .70, math.sin(a) * .70, 0), .026, WOOD, w * rr(.8, 1), sides=4, seg=1) for a in np.arange(10) * .6283]
     pole(T(0, .78, -1.0), T(0, .78, 1.0), .045, WOOD, w * .7); pole(T(3.0, .80, -.75), T(3.0, .80, .75), .05, WOOD, w); sackpile(T(-.35, .93, 0), (3, 2), 1.57)
-@model('haystack')      # straw built up round a pole: narrow at the foot, leaning, one side pulled out for the buffalo
-def haystack():
-    M = rot(.04, 0, .075); pts = [(1.22, -.15), (1.34, .25), (1.55, .75), (1.74, 1.30), (1.72, 1.80), (1.42, 2.30), (.95, 2.75), (.42, 3.10), (.08, 3.26)]; lathe(pts, (0, 0, 0), 18, THATCH, (.86, .80, .70), wob=.20, tile=1.05, M=M); q = kit.PARTS[-1]; V = q['V']; a = np.arctan2(V[:, 2], V[:, 0]); k = np.clip(1 - np.abs(a - 1.1) / .85, 0, 1) * np.clip((1.75 - V[:, 1]) / .7, 0, 1); V[:, [0, 2]] *= (1 - .30 * k ** .6)[:, None]; q['T'] *= (1 - .28 * k)[:, None]
-    pole(M @ A((0, 2.6, 0)), M @ A((.04, 3.85, .03)), .045, sides=5); r = lambda y: float(np.interp(y, [p[1] for p in pts], [p[0] for p in pts]))
-    for y, l, t in ((.62, .70, .80), (3.18, .85, .92)):
-        n = max(5, int(r(y - l * .8) * 6.28 / 1.0))
+# straw stacks: straw laid round a tall pole and combed downward, a ragged cone with the pole left standing out of the top
+def stack(pts, tip, tone, lean=(.03, 0, .05), bite=None, rings=(), grey=0.):      # pts: (radius, height). bite: (which way, how wide, how deep, how high) somebody has been cutting it. rings: (tied at, length)
+    M = rot(*lean); ys, rs = [q[1] for q in pts], [q[0] for q in pts]; tt = A((1, 1 - .03 * grey, 1 - .10 * grey))
+    cut = lambda a, y: 0. if bite is None else max(0., 1 - abs((a - bite[0] + math.pi) % (2 * math.pi) - math.pi) / bite[1]) ** .5 * min(1., max(0., (bite[3] - y) / .35)); r = lambda a, y: float(np.interp(y, ys, rs)) * (1 - (bite[2] if bite else 0) * cut(a, y)); at = lambda a, y, g=0.: A((math.cos(a) * (r(a, y) + g), y, math.sin(a) * (r(a, y) + g)))
+    lathe(pts, (0, 0, 0), 14, THATCH, A((.80, .74, .64)) * tone * tt, wob=.13, tile=1.05); q = kit.PARTS[-1]; V = q['V']; k = A([cut(math.atan2(v[2], v[0]), v[1]) for v in V]); V[:, [0, 2]] *= (1 - (bite[2] if bite else 0) * k)[:, None]; q['T'] *= (1 - .34 * k)[:, None]; q['V'] = V @ M.T; q['N'] = q['N'] @ M.T
+    top = pts[-1][1]; pole(M @ A((0, top - .8, 0)), M @ A((rr(-.05, .05), tip, rr(-.05, .05))), .048, sides=5, tint=bam(.9)); lash(M @ A((0, top + .02, 0)), M @ A((0, 1, 0)), .085, .16)
+    for j, (y, l) in enumerate(rings):
+        n = max(6, round(2 * math.pi * r(9, y - l * .6) / .80))
         for i in range(n):
-            a = (i + rr(-.2, .2)) / n * 6.283
-            if y < 1 and abs(a - 1.1) < .8: continue
-            c, s = math.cos(a), math.sin(a); p = A((c * r(y), y, s * r(y))); strip(M @ p, M @ (A((c * r(y - l), y - l, s * r(y - l))) - p), (-s, 0, c), (c, .35, s), l, r(y - l * .5) * 6.28 / n * 1.5, FRINGE, straw(t) * (1.02, 1, .94), (.0, .05, .08))
-    for _ in range(7): a = 1.1 + rr(-.5, .5); q = rr(1.2, 2.0); strip((math.cos(a) * q, .06, math.sin(a) * q), (rr(-1, 1), 0, rr(-1, 1)), (rr(-1, 1), 0, rr(-1, 1)), (0, 1, 0), rr(.5, .8), .6, FRINGE, straw(.75), (.02, .06, .02))      # pulled out and dropped
+            a = (i + rr(-.25, .25) + .5 * (j % 2)) / n * 6.283; h = y + rr(-.12, .12); L = l * rr(.85, 1.25); low = max(h - L, -.02); c = cut(a, h - L * .5)
+            if c > .35 and h < bite[3] + .15: continue
+            p, e = at(a, h, .02), at(a, low); s = A((-math.sin(a), 0, math.cos(a))); out = norm(np.cross(s, p - e)); out = out if out @ A((math.cos(a), 0, math.sin(a))) > 0 else -out
+            strip(M @ p, M @ (e - p + s * rr(-.10, .10)), M @ s, M @ out, L, 2 * math.pi * max(r(a, h - L * .6), .25) / n * rr(1.15, 1.5), FRINGE, straw(tone * rr(.90, 1.06)) * tt, (.0, .05 + rr(0, .03), .06 + rr(0, .12)), droop=.03, fine=j < 3 and i % 3 == 2)
+def dropped(n, a0, da, q0, q1, tone):      # pulled out and left lying
+    for _ in range(n): a = a0 + rr(-da, da); q = rr(q0, q1); strip((math.cos(a) * q, .07, math.sin(a) * q), (rr(-1, 1), 0, rr(-1, 1)), (rr(-1, 1), 0, rr(-1, 1)), (0, 1, 0), rr(.5, .8), .6, FRINGE, straw(tone), (.02, .07, .02), fine=True)
+@model('haystack')      # this season's
+def haystack(): stack([(1.50, -.15), (1.64, .30), (1.65, .80), (1.56, 1.35), (1.40, 1.90), (1.17, 2.45), (.88, 2.95), (.55, 3.42), (.26, 3.82), (.07, 4.10)], 4.95, 1.02, rings=((.72, .80), (1.38, .95), (2.05, 1.0), (2.70, 1.0), (3.30, .95), (3.92, .85))); dropped(4, 2, 3, 1.7, 2.1, .85)
+@model('haystack2')      # half used: straw is cut from one side as the buffalo needs it
+def haystack2(): stack([(1.40, -.15), (1.55, .30), (1.58, .85), (1.50, 1.40), (1.33, 1.95), (1.06, 2.45), (.74, 2.88), (.40, 3.22), (.08, 3.48)], 4.75, .97, (-.03, 0, .09), (1.1, 1.15, .46, 1.75), ((.72, .80), (1.38, .95), (2.05, 1.0), (2.70, .95), (3.32, .85)), .4); dropped(8, 1.1, .7, 1.0, 2.0, .85)
+@model('haystack3')      # last year's, gone grey and slumped down its pole
+def haystack3(): stack([(1.72, -.15), (1.84, .22), (1.72, .65), (1.48, 1.10), (1.16, 1.52), (.80, 1.90), (.42, 2.22), (.09, 2.44)], 4.05, .86, (.05, 0, -.11), None, ((.62, .75), (1.12, .90), (1.62, .95), (2.30, .95)), 1.); dropped(3, 4, 1, 1.7, 2.2, .7)
 @one
 def clump(c, n, r=.30):
     for _ in range(n):
@@ -285,3 +295,163 @@ def cache():
     for i in range(4): c = A((1.9, .16, -.75 + i * .15)); lathe([(0, -.33), (.045, -.24), (.05, .05), (.03, .18), (.045, .22), (.045, .32), (0, .32)], c, 7, PLAIN, (.30, .33, .22), M=rot(0, 0, math.pi / 2))
     for x in (-2.1, 2.2): [pole((x, -.1, z), (x, 1.75 - .5 * (z < 0), z), .04) for z in (-1.1, .9)]
     a = slope((2.5, 1.18, -1.5), (-2.4, 1.18, -1.5), (-2.4, 1.86, 1.2), (2.5, 1.86, 1.2), .07, leaf=PALM, tone=.85, shag=1.5, sag=.12); netting([a], 9)
+
+# ---------- stores, guns and boats: what the player is sent to blow up ----------
+def ammo(c, size=(1.10, .34, .40), yaw=0., tint=(1.62, 1.46, 1.18), lid=True, mark=True, M0=None):      # a raw pine ammunition box, six loose sides, rope handles and black stencilling. c: middle of its base
+    L, H, D = size; M = (np.eye(3) if M0 is None else M0) @ rot(0, yaw); P = lambda *p: M @ A(p, float) + A(c, float); t = .013; w = A(tint) * rr(.82, 1.06); ink = (.10, .095, .08); b = lambda p, h, k=1., **o: box(P(*p), h, WOOD, w * k * rr(.92, 1.06), M, .8, **o)
+    @one
+    def side(s):
+        b((0, H / 2, s * (D / 2 - t)), (L / 2, H / 2, t)); [b((x, H / 2, s * (D / 2 + .012)), (.032, H / 2, .012), .86, fine=True) for x in (-L * .36, L * .36)]
+        if mark:
+            z = s * (D / 2 + .010); n = max(3, int(L * 4.5))
+            for y, xs in ((H * .64, [(-L * .27 + i * L * .54 / n, L * .54 / n * .60, .032) for i in range(n)]), (H * .36, [(-L * .22, L * .20, .022), (L * .06, L * .15, .022)])):
+                for x, q, h in xs: add([P(x, y - h, z), P(x + q, y - h, z), P(x + q, y + h, z), P(x, y + h, z)], [(0, 1, 2), (0, 2, 3)] if s > 0 else [(0, 2, 1), (0, 3, 2)], [(0, 0), (.1, 0), (.1, .1), (0, .1)], PLAIN, ink, np.repeat([M @ A((0, 0, s))], 4, 0), fine=y < H / 2)
+    @one
+    def end(s):
+        b((s * (L / 2 - t), H / 2, 0), (t, H / 2, D / 2 - .02), .95); b((s * (L / 2 + .014), H * .68, 0), (.014, .035, D / 2), .84); x = s * (L / 2 + .03); tube([P(x, H * .66, -D * .25), P(x + s * .045, H * .44, -D * .08), P(x + s * .045, H * .44, D * .08), P(x, H * .66, D * .25)], .013, CLOTH, (.95, .82, .58), 4, False, .3, fine=True)
+    for s in (-1, 1): side(s); end(s)
+    b((0, t, 0), (L / 2 - .02, t, D / 2 - .02), .7)
+    @one
+    def top(): b((0, H + t, 0), (L / 2 + .012, t, D / 2 + .012), 1.06); [b((x, H + t * 3, 0), (.035, .010, D / 2), .88, fine=True) for x in (-L * .36, L * .36)]
+    lid and top()
+def round_(c, M, L=.62, tint=(.27, .30, .19)): lathe([(0, -.5 * L), (.040, -.5 * L), (.044, -.05 * L), (.052, .06 * L), (.050, .22 * L), (.026, .42 * L), (0, .5 * L)], c, 7, PLAIN, tint, M=M)      # one shell, brass or painted
+def drape(boxes, x0, x1, z0, z1, layer=CLOTH, tint=(.80, .84, .55), nx=12, nz=10, tile=.9, lay=.035):      # a sheet thrown over what is there: it lies on every top and falls away from every edge. boxes: (x, z, half length, half depth, yaw, height)
+    def h(x, z):
+        o = .03
+        for bx, bz, hx, hz, a, top in boxes: dx, dz = x - bx, z - bz; u, v = dx * math.cos(a) - dz * math.sin(a), dx * math.sin(a) + dz * math.cos(a); d = math.hypot(max(0, abs(u) - hx - .05), max(0, abs(v) - hz - .05)); o = max(o, top - d * 3.6)
+        return o
+    X, Z = np.linspace(x0, x1, nx), np.linspace(z0, z1, nz); ex, ez = (X[1] - X[0]) * .55, (Z[1] - Z[0]) * .55; H = A([[max(h(x + i * ex, z + j * ez) for i in (-1, 0, 1) for j in (-1, 0, 1)) for x in X] for z in Z]); V = A([(x + rr(-.03, .03), 0, z + rr(-.03, .03)) for z in Z for x in X]); V[:, 1] = H.ravel() + lay + .030 * noise3(V, 3.3) * (1 + 1.2 * (H.ravel() < .9 * H.max())); du = np.cumsum(np.c_[np.zeros(nz), np.hypot(np.diff(X)[None], np.diff(H, axis=1))], 1); dv = np.cumsum(np.r_[np.zeros((1, nx)), np.hypot(np.diff(Z)[:, None], np.diff(H, axis=0))], 0); GID[0] += 1; add(V, gridF(nx, nz, True), np.c_[du.ravel(), dv.ravel()] / tile, layer, A([A(tint) * (1 + .22 * float(noise3(v, 2.2))) for v in V]))
+@model('crates')      # rounds and rice for a battalion: raw boxes, a faded canvas over half of them, one broken open
+def crates():
+    B = [(-.72, -.36, .58, .21, .04, 0), (.50, -.40, .58, .21, -.05, 0), (-.68, .12, .58, .21, -.03, 0), (-.60, -.14, .58, .21, .09, .37)]
+    for x, z, _, _, a, y in B: ammo((x, y, z), (1.14, .35, .41), a)
+    ammo((.62, .37, -.40), (.62, .28, .36), .25, (1.35, 1.28, .92)); drape([(x, z, hx, hz, a, y + .41) for x, z, hx, hz, a, y in B if x < 0], -1.50, .02, -.86, .74)
+    ammo((.72, .0, .48), (1.14, .32, .41), .35, lid=False); M = rot(0, .35) @ rot(0, 0, math.pi / 2); [round_(A((.72, .29 + .02 * (i % 2), .48)) + rot(0, .35) @ A((.0, 0, -.13 + i * .09)), M, .80) for i in range(4)]; box((1.20, .30, .80), (.57, .013, .20), WOOD, A((1.62, 1.46, 1.18)) * .95, rot(.15, .55, .42), .8)
+    round_(A((.55, .05, .98)), rot(0, .9) @ rot(0, 0, math.pi / 2), .80); sackpile((1.58, .0, -.45), (3, 2, 1), 1.45); [pole((x, .03, -.72), (x + .1, .03, .40), .035, WOOD, (.8, .74, .64), sides=4, seg=1) for x in (-1.1, -.2, .9)]
+@model('crates2')      # long rocket boxes laid crosswise, a woven mat over one end, sacks against the other
+def crates2():
+    ammo((-.10, 0, -.42), (1.70, .28, .36), .03); ammo((-.06, 0, .06), (1.70, .28, .36), -.05); ammo((-.02, 0, .52), (1.70, .28, .36), .02); ammo((-.62, .31, .04), (1.45, .28, .36), 1.55); ammo((-.18, .31, .02), (1.45, .28, .36), 1.60); ammo((-.44, .62, .0), (1.45, .26, .36), .22)
+    ammo((1.42, 0, .30), (.62, .30, .36), 1.1, (1.30, 1.25, .88)); ammo((1.36, 0, -.22), (.62, .30, .36), .75, (1.30, 1.25, .88)); ammo((1.38, .33, .02), (.62, .30, .36), 1.3, (1.38, 1.30, .92))
+    drape([(-.62, .04, .72, .18, 1.55, .64), (-.44, 0, .72, .18, .22, .93), (-.18, .02, .72, .18, 1.6, .64), (-.10, .06, .85, .62, 0, .33)], -1.18, -.05, -.92, 1.02, MAT, (1.12, 1.02, .82), 10, 11, .75); sackpile((.62, .29, -.02), (2, 1), 1.5); sackpile((-1.48, 0, .25), (2, 1), 1.75)
+    for i in range(3): lathe([(0, -.42), (.018, -.42), (.020, .02), (.045, .06), (.050, .20), (.018, .40), (0, .44)], (.92 + i * .10, .07, .92 + i * .02), 6, PLAIN, (.30, .33, .20), M=rot(0, .25 + i * .08) @ rot(0, 0, math.pi / 2), fine=i == 2)      # rockets laid out on the ground
+OLIVE, RUST, BLUE = A((.31, .325, .19)), A((.44, .205, .10)), A((.34, .385, .39))
+def drum(c, col=OLIVE, M=None, dent=None, bottom=False):      # a 200 litre drum. The lid is a piece of its own, and goes first
+    M = np.eye(3) if M is None else M; c = A(c, float); ph = rr(0, 50)
+    def wear(q, V):      # rust from the rims and hoops down in streaks, sun-bleached above
+        a = np.arctan2(V[:, 2], V[:, 0]); y = V[:, 1]; st = noise3(np.c_[np.cos(a) * 2.2, y * .5, np.sin(a) * 2.2] + ph, 1.6); sp = noise3(V * (1, 1.4, 1) + ph, 6.); e = np.minimum(np.abs(y - .88), np.minimum(np.abs(y - .30), np.abs(y - .58))); k = np.clip(.05 + st * .95 + sp * .45 + .42 * np.clip(1 - e / .05, 0, 1) - .10, 0, 1)[:, None]; k = k * k * (3 - 2 * k); q['T'] = (col * (1 + .16 * st[:, None]) * (1 - k) + RUST * (.75 + .5 * np.abs(sp))[:, None] * k)
+    @one
+    def body():
+        pts = [(.270, .02), (.288, .0), (.290, .03), (.279, .055), (.279, .265), (.294, .30), (.279, .335), (.279, .545), (.294, .58), (.279, .615), (.279, .82), (.290, .85), (.289, .88), (.270, .88), (.267, .85)]; lathe(([(0, .02)] if bottom else []) + pts, (0, 0, 0), 12, PLAIN, (1, 1, 1), tile=.6); q = kit.PARTS[-1]; V = q['V']; wear(q, V)
+        for a, y, d in dent or (): k = np.clip(1 - np.hypot((((np.arctan2(V[:, 2], V[:, 0]) - a) + np.pi) % (2 * np.pi) - np.pi) * .28, V[:, 1] - y) / .24, 0, 1); V[:, [0, 2]] *= (1 - d * k * k * (3 - 2 * k))[:, None]
+        q['N'] = q['N'] @ M.T; q['V'] = V @ M.T + c
+    @one
+    def lid():
+        lathe([(.268, .852), (.12, .858), (0, .858)], (0, 0, 0), 12, PLAIN, (1, 1, 1), tile=.6); q = kit.PARTS[-1]; wear(q, q['V']); q['T'] = q['T'] * .92; q['V'] = q['V'] @ M.T + c; q['N'] = q['N'] @ M.T
+        for x, z, r in ((.17, .05, .034), (-.18, -.04, .022)): lathe([(r, 0), (r, .022), (0, .024)], M @ A((x, .857, z)) + c, 6, PLAIN, (.42, .36, .27), M=M, fine=True)
+    body(); lid()
+LIE = lambda yaw: rot(0, yaw) @ rot(0, 0, math.pi / 2)
+def stain(x, z, r): lathe([(r, -.05), (r * .8, .022), (r * .4, .034), (0, .036)], (x, 0, z), 11, PLAIN, (.105, .085, .066), (1, .72), .10, stay=True)      # where fuel has been slopped about
+@model('drums')
+def drums():
+    for x, z, c, d in ((-.42, -.30, OLIVE, ((2.2, .45, .16),)), (.20, -.36, OLIVE, None), (-.14, .26, RUST, ((1.4, .7, .14),)), (.80, -.10, BLUE, None), (.48, .30, OLIVE, ((.9, .44, .20),))): drum((x, 0, z), c * rr(.85, 1.12), rot(rr(-.02, .02), rr(0, 6), rr(-.02, .02)), d)
+    stain(-.62, .92, .62); drum((-.20, .285, 1.02), RUST * 1.05, LIE(.35), ((1.2, .5, .12),), True); drum((.98, 0, .62), OLIVE * .9, rot(0, 2, 0), None)
+@model('drums2')      # the filling place: a hand pump in one, jerrycans round it
+def drums2():
+    for x, z, c, d in ((-.60, -.20, OLIVE, None), (.02, -.28, BLUE, ((1.5, .4, .15),)), (.62, -.22, OLIVE, ((1.2, .7, .12),))): drum((x, 0, z), c * rr(.85, 1.12), rot(0, rr(0, 6)), d)
+    pole((.02, .8, -.12), (.02, 1.28, -.12), .022, PLAIN, (.30, .27, .22), sides=5, seg=1); tube([(.02, 1.18, -.12), (.02, 1.20, .12), (.03, 1.02, .22), (.05, .55, .34)], .016, PLAIN, (.12, .11, .10), 5); pole((-.16, 1.34, -.12), (.22, 1.24, -.12), .014, PLAIN, (.35, .28, .20), sides=4, seg=1); stain(.10, .55, .66)
+    @one
+    def can(x, z, a, c, M=None): M = rot(0, a) if M is None else M; o = A((x, 0, z)); box(o + M @ A((0, .20, 0)), (.165, .20, .070), PLAIN, c, M, .5); box(o + M @ A((0, .435, 0)), (.10, .012, .020), PLAIN, c * .8, M, .5); [box(o + M @ A((sx * .09, .415, 0)), (.012, .02, .018), PLAIN, c * .8, M, .5, fine=True) for sx in (-1, 1)]; lathe([(.030, .40), (.030, .455), (0, .46)], o, 6, PLAIN, c * .7, M=M @ rot(0, 0, -.25), fine=True)
+    can(.18, .42, .2, OLIVE * 1.1); can(-.30, .52, 1.1, OLIVE * .9); can(-.62, .40, .5, RUST * .9); can(.62, .55, 2.4, OLIVE); drum((1.16, .285, .42), OLIVE * .95, LIE(1.35), ((2., .4, .16),), True); drum((-1.18, 0, .10), RUST, rot(0, 1), ((0., .5, .14),))
+@model('drums3')      # rolled up on two logs to keep them out of the wet
+def drums3():
+    for z in (-.34, .34): pole((-1.25, .07, z), (1.30, .07, z), .075, WOOD, (.85, .78, .68), sides=6)
+    for i, c in enumerate((OLIVE, OLIVE * .85, RUST)): drum((-.86 + i * .60, .425, -.42 + rr(-.04, .04)), c, rot(0, rr(-.04, .04)) @ rot(math.pi / 2), ((rr(0, 6), .45, .13),), True)
+    drum((-.55, .93, -.43), BLUE, rot(math.pi / 2), None, True); [box((x, .16, z), (.10, .06, .05), WOOD, (.9, .8, .7), rot(0, .2)) for x in (-1.24, .66) for z in (-.34, .34)]; drum((1.12, 0, -.10), OLIVE * 1.1, rot(0, 4), ((1.2, .6, .14),)); drum((1.22, 0, .56), RUST * .9, rot(0, 2)); stain(-.2, .72, .55)
+
+@model('pit')      # a heavy gun's nest: earth thrown up in a ring and trodden flat inside, bags along the top, fresh branches on the bank
+def pit():
+    n = 40; rows = [(.01, .025, 1), (.75, .02, 1), (1.40, .03, 1), (1.62, .10, 1), (1.76, .44, .8), (1.98, .53, .5), (2.30, .50, .3), (2.70, .30, 0), (3.10, .06, 0), (3.50, -.40, 0)]; V, T = [], []; gate = lambda a: min(1., max(0., (abs((a + math.pi) % (2 * math.pi) - math.pi) - .13) / .20))      # the way in is towards +x
+    for j, (r, h, bare) in enumerate(rows):
+        for i in range(n + 1): a = i % n / n * 2 * math.pi; e = gate(a); d = A((math.cos(a), 0, math.sin(a))); w = float(noise3(d * r + (0, 3, 0), 1.3)); q = r + (.13 * w if j > 3 else 0); y = h if h < .05 else (.05 + (h - .05) * e) * (1 + .30 * w); V.append(d * q + (0, y + .015 * float(noise3(d * r, 5.)), 0)); g = max(0, min(1, float(noise3(d * r + 9, .9)) * 1.6 + .45)) * (1 - bare); T.append(A((1, .95, .9)) * (.80 if j < 3 else 1) * (1 - g) + A((.52, .78, .42)) * g)
+    V = A(V); add(V, gridF(n + 1, len(rows), True), V[:, [0, 2]] / 1.3, EARTH, A(T), stay=True)
+    ring = lambda r, a0, a1, m=28: [(math.cos(a) * r, math.sin(a) * r) for a in np.linspace(a0, a1, m)]; bags(ring(1.98, .36, 2 * math.pi - .36), 2, .47, .02); bags(ring(1.96, 1.2, 2.6, 8), 1, .80, 0); bags(ring(1.96, 4.2, 5.0, 5), 1, .80, 0)
+    for a in (.33, -.33): [bag((math.cos(a) * r, .10 + .16 * k, math.sin(a) * r), -a + rr(-.1, .1), tilt=rr(-.1, .1)) for k, r in ((0, 1.95), (0, 2.42), (1, 2.05))]      # shoring up either side of the way in
+    for i in range(11): a = .75 + i * .47 + rr(-.12, .12); d = A((math.cos(a), 0, math.sin(a))); s = A((-d[2], 0, d[0])); frond(d * 2.12 + (0, .66 if i % 3 else .92, 0), d * .9 + (0, -.36, 0) + s * rr(-.7, .7), rr(1.1, 1.45), (.50, .74, .34), d * .4 + (0, 1, 0), .46, .10, 2)
+    for _ in range(16): a = rr(.5, 5.8); q = rr(2.4, 3.1); tuft((math.cos(a) * q, float(np.interp(q, [r[0] for r in rows], [r[1] for r in rows])), math.sin(a) * q), rr(.24, .42))
+    ammo((-1.12, .03, .72), (.62, .28, .34), .9, (1.35, 1.28, .92)); ammo((-1.02, .34, .78), (.62, .28, .34), 1.1, (1.35, 1.28, .92)); ammo((.30, .03, 1.28), (.62, .28, .34), .15, (1.35, 1.28, .92), lid=False); tube([(.12, .33, 1.24), (.30, .38, 1.28), (.52, .36, 1.22), (.66, .16, 1.10), (.62, .05, .92)], .032, PLAIN, (.55, .42, .18), 5)      # a belt pulled out of its box
+    for _ in range(18): a, q = rr(0, 6.28), rr(.35, 1.2); p = A((math.cos(a) * q, .045, math.sin(a) * q)); d = norm(A((rr(-1, 1), 0, rr(-1, 1)))); tube([p, p + d * .11], .014, PLAIN, (.62, .46, .18), 4, False, fine=True)      # spent brass
+GH = 1.42      # how high the gun swings on its stand
+IRON = A((.165, .17, .175)); GUNGREEN = A((.27, .285, .19))
+@model('dshkfoot', whole=True)      # the tall stand it is given for firing at aircraft
+def dshkfoot():
+    lathe([(.055, .62), (.062, .66), (.062, .98), (.085, 1.0), (.085, 1.09), (.050, 1.11), (.050, 1.30), (.075, 1.31), (.075, 1.36), (0, 1.36)], (0, 0, 0), 9, PLAIN, GUNGREEN)
+    for i in range(3): a = i * 2.0944 + .52; d = A((math.cos(a), 0, math.sin(a))); s = A((-d[2], 0, d[0])); tube([d * .05 + (0, 1.05, 0), d * 1.02 + (0, .05, 0)], [.036, .028], PLAIN, GUNGREEN * .95, 6); pole(d * .05 + (0, .68, 0), d * .56 + (0, .53, 0), .016, PLAIN, GUNGREEN * .8, sides=4, seg=1, bend=0); box(d * 1.04 + (0, .035, 0), (.10, .018, .055), PLAIN, IRON * 1.2, rot(0, -a), .4); tube([d * 1.02 + (0, .10, 0), d * 1.10 + (0, -.12, 0)], .013, PLAIN, IRON, 4)
+@model('dshk', ground=-GH, whole=True)      # the 12.7: finned barrel, clamshell brake, ring sight, two pads for the shoulders. It turns about 0, its muzzle towards +z
+def dshk():
+    Z = rot(math.pi / 2); L = lambda pts, at=(0, 0, 0), n=8, t=IRON, **k: lathe(pts, at, n, PLAIN, t, M=Z, tile=.4, **k); b = lambda c, h, t=IRON, M=None, **k: box(c, h, PLAIN, t, M, .4, **k)
+    b((0, .045, -.05), (.052, .062, .33)); b((0, .118, -.10), (.046, .014, .22), IRON * 1.35); b((0, .045, -.40), (.060, .070, .025), IRON * 1.2); b((0, -.035, .0), (.030, .030, .20), GUNGREEN); [b((s * .068, .0, .0), (.010, .085, .055), GUNGREEN * .9) for s in (-1, 1)]; tube([(-.085, 0, 0), (.085, 0, 0)], .020, PLAIN, IRON * 1.6, 6)
+    fins = [(.036, .28)]; 
+    for i in range(13): z = .30 + i * .042; fins += [(.030, z), (.047, z + .012), (.047, z + .021)]
+    L(fins + [(.030, .86), (.026, .90), (.024, 1.30), (.034, 1.31), (.050, 1.36), (.062, 1.43), (.062, 1.47), (.030, 1.475)], (0, .045, 0)); L([(.0, 1.476), (.030, 1.476)], (0, .045, 0), 8, IRON * .3); L([(.017, .26), (.017, .98), (0, .99)], (0, -.018, 0), 6, IRON * 1.15); b((0, .010, .97), (.018, .045, .028)); b((0, .10, 1.24), (.006, .035, .010), fine=True)
+    b((-.20, .02, .03), (.085, .13, .17), GUNGREEN * 1.05); b((-.20, .155, .03), (.090, .008, .175), GUNGREEN * .8); tube([(-.12, .13, .03), (-.07, .15, .03), (-.02, .13, .03)], .030, PLAIN, (.50, .39, .17), 5)      # the belt box
+    for s in (-1, 1): tube([(s * .045, .05, -.42), (s * .10, .06, -.47), (s * .10, -.09, -.48)], .016, PLAIN, IRON * 1.4, 5); tube([(s * .06, -.02, -.30), (s * .19, -.06, -.52), (s * .20, -.04, -.80)], .014, PLAIN, GUNGREEN, 5); tube([(s * .20, .09, -.81), (s * .20, .0, -.85), (s * .20, -.13, -.80)], .030, CLOTH, (.40, .34, .24), 5)      # spade grips, and the shoulder pads
+    tube([(0, .12, -.22), (.0, .30, -.20)], .010, PLAIN, IRON * 1.3, 4); c = A((0, .40, -.20)); q = np.linspace(0, 2 * math.pi, 15); [tube([c + (math.cos(a) * r, math.sin(a) * r, 0) for a in q], .006, PLAIN, IRON * 1.2, 3, False) for r in (.13, .055)]; [tube([c - A(d) * .13, c + A(d) * .13], .004, PLAIN, IRON * 1.2, 3, False, fine=True) for d in ((1, 0, 0), (0, 1, 0))]
+GRIP = [(.10, -.02, -.475), (-.10, -.02, -.475)]      # where hands go, kept in step with js/camp.js
+
+BX = 4.76      # a Mekong sampan, bow towards +x, water a little below 0
+def lines(x): u = abs(x) / BX; return .06 + .80 * max(0, 1 - u ** 2.7) ** .8, .43 + .50 * u ** 2.8, -.20 + .82 * u ** 3.2      # half its beam, the height of its side and of its keel
+@model('sampan', ground=-.30, whole=True)
+def sampan():
+    X = np.r_[-BX, np.linspace(-4.45, 4.45, 15), BX]; sec = lambda x, g=0.: (lambda w, s, k: [(0., k + g), (.50 * w - g * .6, k + .035 + g), (.79 * w - g, k + (s - k) * .36 + g * .4), (.93 * w - g, k + (s - k) * .68), (w - g, s)])(*lines(x)); S = A([sec(x) for x in X]); I = A([sec(x, .028) for x in X]); m = len(X)
+    wet = lambda y: np.clip((y + .02) / .16, 0, 1)[..., None]; plank = lambda y, k: (A((.34, .33, .25)) * (1 - wet(y)) + A((1.12, 1.03, .88)) * wet(y)) * k; GID[0] += 1; GID[1] = GID[0]      # the hull goes down in one piece
+    for s in (-1, 1):
+        for j in range(4):      # strakes, each lapped over the one below
+            for Q, side, k in ((S, 1, rr(.80, 1.12)), (I, -1, rr(.60, .78))):
+                a, b = Q[:, j], Q[:, j + 1]; lap = .018 * side * (j > 0); V = A([(X[i], a[i, 1] - (.012 if j else 0), s * (a[i, 0] + lap)) for i in range(m)] + [(X[i], b[i, 1], s * b[i, 0]) for i in range(m)]); F = gridF(m, 2, (s * side) < 0); fn = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]]); o = rr(0, 1); add(V, F if fn @ A((0, -.3, s)) * side > 0 else F[:, ::-1], [(t * .25 + o, X[i] / 1.7 + o) for t in (0, 1) for i in range(m)], WOOD, plank(V[:, 1], k) if side > 0 else A((.95, .87, .74)) * k)
+        P = [(x, lines(x)[1] + .012, s * (lines(x)[0] + .004)) for x in X]; tube(P, .036, WOOD, (1.42, 1.28, 1.04), 4)      # the rail, rubbed pale
+        x = 3.62; w = lines(x); c = A((x, w[2] + (w[1] - w[2]) * .74, s * (w[0] * .945 + .030))); t = norm(A((1, .20, -s * .42))); up = norm(A((0, 1, s * .28))); nn = norm(np.cross(t, up)) * s * (1 if np.cross(t, up)[2] > 0 else -1)
+        for r, g, col in ((.105, 0, (.86, .82, .72)), (.050, .008, (.05, .045, .04))): e = [c + nn * g] + [c + nn * g + t * math.cos(a) * r * 1.25 + up * math.sin(a) * r * .78 for a in np.arange(9) / 9 * 6.2832]; f = A([(0, 1 + i, 1 + (i + 1) % 9) for i in range(9)]); q = np.cross(e[1] - e[0], e[2] - e[0]); add(e, f if q[2] * s > 0 else f[:, ::-1], np.zeros((10, 2)), PLAIN, col, np.repeat([nn], 10, 0))      # eyes, so that it can see where it is going
+    for x0, x1, y in [(-3.75 + i * .30, -3.75 + i * .30 + .275, .165) for i in range(25)] + [(s * (3.92 + i * .17), s * (3.92 + i * .17 + .155), lines(3.92 + i * .17)[1] - .05) for i in range(4) for s in (-1, 1)]:      # loose boards to stand on
+        x0, x1 = min(x0, x1), max(x0, x1); f = lambda x: float(np.interp(y, [q[1] for q in sec(x, .028)], [q[0] for q in sec(x, .028)])); w0, w1 = f(x0), f(x1); h = y + rr(-.008, .008); add([(x0, h, -w0), (x0, h, w0), (x1, h, w1), (x1, h, -w1)], [(0, 1, 2), (0, 2, 3)], [(0, 0), (0, w0), (.27, w0), (.27, 0)] + A((rr(0, 1), rr(0, 1))), WOOD, A((1.12, 1.02, .86)) * rr(.66, 1.08), np.repeat([(0, 1, 0)], 4, 0))
+    for x in (-2.62, 2.72): w = lines(x); box((x, w[1] - .05, 0), (.09, .022, w[0] - .02), WOOD, (1.0, .92, .78))
+    pole((-4.30, .55, -.16), (-4.26, 1.12, -.18), .030, WOOD, (.9, .8, .68), sides=5, seg=1); pole((-3.35, 1.42, -.30), (-6.05, .02, -.02), .026, WOOD, (1.1, 1., .85), sides=5, seg=2, taper=1); d = norm(A((-2.7, -1.4, .28))); box(A((-6.05, .02, -.02)) + d * .30, (.36, .010, .085), WOOD, (1.1, 1., .85), rot(0, -.10, .478)); GID[1] = None
+@model('sampanload', ground=-.30)      # what comes off when it is hit: the hood, the guns, the rice
+def sampanload():
+    n = 11
+    for i, (x0, x1) in enumerate(((-1.90, -1.02), (-1.14, -.26), (-.38, .50), (.02, .92))):      # a hood of woven mats, each lapped under the next
+        g = .02 * (i % 2); a = np.linspace(0, math.pi, n); lx = np.linspace(x0, x1, 3); arc = lambda x, t, o=0.: (lambda w, s: A((x, s - .06 + max(math.sin(t), 0) ** .8 * (.86 + g + o), math.copysign(abs(math.cos(t)) ** .75, math.cos(t)) * (w + .015 + g + o))))(*lines(x)[:2]); V = A([arc(x, t) for x in lx for t in a]); F = gridF(n, 3); fn = np.cross(V[F[8, 1]] - V[F[8, 0]], V[F[8, 2]] - V[F[8, 0]]); F = F if fn[1] > 0 else F[:, ::-1]; uv = [(x / .8, t * .95) for x in lx for t in a]; GID[0] += 1; GID[1] = GID[0]; col = A((1.18, 1.05, .82)) * rr(.86, 1.05); add(V, F, uv, MAT, col); add(V - (0, .015, 0), F[:, ::-1], uv, MAT, col * .55); GID[1] = None
+        for x in (x0 + .03, x1 - .03) if i in (0, 3) else (x1 - .03,): tube([arc(x, t, .025) for t in a], .020, BAMBOO, bam(1.05), 4, False)
+    for t in (.42, 1.05, 2.09, 2.72): pole(A((-1.95, .43 - .06 + math.sin(t) ** .8 * .91, math.copysign(abs(math.cos(t)) ** .75, math.cos(t)) * .83)), A((.98, .43 - .06 + math.sin(t) ** .8 * .92, math.copysign(abs(math.cos(t)) ** .75, math.cos(t)) * .86)), .015, sides=4, seg=2, fine=t in (.42, 2.72))
+    pole((-2.75, 1.34, .16), (2.35, 1.38, .06), .026, seg=3, sides=5)      # the pole it is pushed along with, stowed on top
+    B = [(1.62, -.30, .56, .17, .03), (1.66, .10, .56, .17, -.04), (1.58, .42, .56, .13, .02)]; [ammo((x, .18, z), (1.12, .28, hz * 2), a) for x, z, _, hz, a in B]; ammo((1.60, .47, -.10), (1.12, .28, .34), .10); drape([(x, z, hx, hz, a, .50) for x, z, hx, hz, a in B] + [(1.60, -.10, .56, .17, .10, .80)], 1.0, 1.72, -.56, .62, MAT, (1.10, 1.0, .80), 6, 9, .75)
+    sackpile((2.48, .15, -.20), (2, 1), .2); jar((-2.55, .17, .34), .42); flatbasket((-2.52, .18, -.30), .26, (.70, .62, .42))
+
+# ---------- the bridge: nine bays of poles and planks. 0 is where the bearers sit ----------
+SPAN = 5.1111 / 1.36; PZ = 1.35 / 1.36
+def damp(q): T, y = q['T'], q['V'][:, 1]; q['T'] = T * (.42 + .58 * np.clip((y + 1.95) / .35, 0, 1))[:, None] * (1 - .10 * (y < -1.6))[:, None]      # dark where the river has been
+@model('bent', ground=-6)      # the legs: two pairs, leaning in, cross-braced and lashed
+def bent():
+    z = lambda y: PZ - .045 * (y + 2.1)
+    for s in (-1, 1):
+        for k, (x, top) in enumerate(((-.085, rr(.98, 1.10)), (.095, rr(.10, .20)))): ys = [-4.6, -2.3, -1.6, -.4, top]; tube([(x + rr(-.03, .03), y, s * (z(y) + rr(-.02, .02))) for y in ys], [.092, .088, .084, .078, .068], WOOD if k else BAMBOO, (A((1.0, .92, .80)) * rr(.8, 1.1)) if k else bam(.95), 7); damp(kit.PARTS[-3]); lash((.005, -.10, s * z(-.1)), (0, 1, 0), .175, .12); lash((.005, -1.52, s * z(-1.5)), (0, 1, 0), .175, .10)
+    for x in (-.20, .20): pole((x, -.115, -1.22 - rr(0, .15)), (x, -.115, 1.22 + rr(0, .15)), .070, WOOD, A((.95, .88, .76)) * rr(.8, 1.1), sides=6)
+    pole((.19, -.30, -1.02), (.20, -1.72, 1.10), .045, sides=5); pole((-.19, -.30, 1.02), (-.20, -1.72, -1.10), .045, sides=5); pole((.0, -1.56, -1.25), (.0, -1.50, 1.28), .048, sides=5)
+def span(rail, bare):
+    for z in (-.56, .02, .58): pole((-SPAN / 2 - rr(.12, .30), .022, z + rr(-.04, .04)), (SPAN / 2 + rr(.12, .30), .022, z + rr(-.04, .04)), .068, WOOD, A((.92, .85, .74)) * rr(.8, 1.05), sides=6)
+    x = -SPAN / 2 + .02; i = 0
+    while x < SPAN / 2 - .10:      # whatever came to hand: planks, half planks, a bundle of split bamboo
+        i += 1; w = rr(.17, .31); w = min(w, SPAN / 2 - x); q = rr(-.05, .05); ln = rr(.74, .92)
+        if i in bare: x += w; continue
+        if R.random() < .20: [pole((x + .035 + k * .075, .118, -ln + rr(-.1, .1)), (x + .035 + k * .075 + rr(-.02, .02), .118, ln + rr(-.1, .1)), .036, sides=4, seg=1) for k in range(max(1, int(w / .075)))]
+        else: box((x + w / 2, .108 + rr(-.004, .010), rr(-.07, .07)), (w / 2 - .008, .018, ln), WOOD, A((1.04, 1.04, 1.02)) * rr(.66, 1.22), rot(rr(-.012, .012), q * .8, rr(-.03, .03)), .9)
+        x += w + rr(.0, .018)
+    Z = .90; pole((-SPAN / 2 - .22, rr(.90, .97), -Z), (SPAN / 2 + .22, rr(.88, .95), -Z), .034, seg=4, sides=5, bend=.018); pole((-SPAN / 2 - .1, .48, -Z - .02), (SPAN / 2 + .1, .52, -Z - .02), .022, seg=2, sides=4, fine=True); pole((.1, -.05, -Z), (.06, 1.02, -Z - .03), .032, sides=5)
+    if rail == 0: pole((-SPAN / 2 - .22, .92, Z), (SPAN / 2 + .22, .86, Z), .030, seg=4, sides=5, bend=.03); pole((-.3, -.05, Z), (-.26, .98, Z + .03), .030, sides=5)
+    elif rail == 1: pole((-SPAN / 2 - .20, .90, Z), (SPAN / 2 - .5, .16, Z - .10), .030, seg=2, sides=5)      # this one has come down at one end
+    else: tube([(-SPAN / 2 + t * SPAN, .92 - .26 * math.sin(math.pi * t), Z) for t in np.linspace(0, 1, 6)], .014, CLOTH, (.95, .82, .58), 4, False)      # only a rope
+@model('span', ground=-6)
+def span1(): span(0, ())
+@model('span2', ground=-6)
+def span2(): span(1, (9,))
+@model('span3', ground=-6)
+def span3(): span(2, ())

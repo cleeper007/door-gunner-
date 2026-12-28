@@ -2,11 +2,11 @@
 #   python3 pack.py [rays 64] [only these ...]        about a minute. Needs numpy and bpy (for its ray caster)
 import sys, json, struct, time, numpy as np; from multiprocessing import Pool; import kit, build
 import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector
-def crack(parts):      # what flies as one piece. Poles and bags stay whole; walls and roof sheets are cracked into ragged slabs about a stride across
+def crack(parts, whole=False):      # what flies as one piece. Poles and bags stay whole; walls and roof sheets are cracked into ragged slabs about a stride across
     out = []; r = np.random.default_rng(3); n = 0
     for g in sorted({p['g'] for p in parts}):
         P = [p for p in parts if p['g'] == g]; n += 1
-        if P[0]['stay']: [out.append(dict(p, c=0)) for p in P]; continue
+        if whole or P[0]['stay']: [out.append(dict(p, c=0)) for p in P]; continue
         V = np.vstack([p['V'] for p in P]); m = V.mean(0); _, sv, ax = np.linalg.svd(V - m, full_matrices=False); q = (V - m) @ ax.T; e = np.ptp(q, 0)
         if e[1] < 1.45 and not (P[0]['loose'] and e[0] > 1.9): [out.append(dict(p, c=n)) for p in P]; continue
         k = [max(1, round(e[i] / 1.15)) for i in (0, 1)]; S = np.array([(q[:, 0].min() + (i + .5 + r.uniform(-.34, .34)) * e[0] / k[0], q[:, 1].min() + (j + .5 + r.uniform(-.34, .34)) * e[1] / k[1]) for i in range(k[0]) for j in range(k[1])])
@@ -18,13 +18,13 @@ def crack(parts):      # what flies as one piece. Poles and bags stay whole; wal
     for p in out: p['c'] = ids[p['c']]
     return out
 def bake(name, n=64):
-    parts, o = kit.MODELS[name](); parts = crack(parts); solid = [p for p in parts if not p['loose']]; V = np.vstack([p['V'] for p in parts]); N = np.vstack([p['N'] for p in parts]); base = 0; F = []
+    parts, o = kit.MODELS[name](); parts = crack(parts, o.get('whole')); solid = [p for p in parts if not p['loose']]; V = np.vstack([p['V'] for p in parts]); N = np.vstack([p['N'] for p in parts]); base = 0; F = []
     for p in parts: p['b'] = base; base += len(p['V'])
     for p in solid: F.append(p['F'] + p['b'])
-    F = np.vstack(F); g = 60; G = np.array([(-g, 0, -g), (-g, 0, g), (g, 0, g), (g, 0, -g)], float); tree = BVHTree.FromPolygons(np.vstack([V, G]).tolist(), np.vstack([F, [(base, base + 1, base + 2), (base, base + 2, base + 3)]]).tolist()); r = np.random.default_rng(1); u, v = (np.arange(n) + .5) / n, (np.arange(n) * .618034) % 1; D = np.c_[np.sqrt(u) * np.cos(2 * np.pi * v), np.sqrt(u) * np.sin(2 * np.pi * v), np.sqrt(1 - u)]; far = 5.0
+    F = np.vstack(F); g = 60; y0 = o.get('ground', 0); G = np.array([(-g, y0, -g), (-g, y0, g), (g, y0, g), (g, y0, -g)], float); tree = BVHTree.FromPolygons(np.vstack([V, G]).tolist(), np.vstack([F, [(base, base + 1, base + 2), (base, base + 2, base + 3)]]).tolist()); r = np.random.default_rng(1); u, v = (np.arange(n) + .5) / n, (np.arange(n) * .618034) % 1; D = np.c_[np.sqrt(u) * np.cos(2 * np.pi * v), np.sqrt(u) * np.sin(2 * np.pi * v), np.sqrt(1 - u)]; far = 5.0
     key, inv = np.unique(np.round(np.c_[V, N], 2), axis=0, return_inverse=True); inv = inv.reshape(-1); ao = np.zeros(len(key))
     for i, k in enumerate(key):
-        d = k[3:] / max(np.linalg.norm(k[3:]), 1e-9); s, t = kit.frame(d); p = Vector((k[:3] + d * .025).tolist()); p.y = max(p.y, .02); a = 0.
+        d = k[3:] / max(np.linalg.norm(k[3:]), 1e-9); s, t = kit.frame(d); p = Vector((k[:3] + d * .025).tolist()); p.y = max(p.y, y0 + .02); a = 0.
         for q in D @ np.array([s, t, d]):
             _, _, who, h = tree.ray_cast(p, Vector(q.tolist()), far)
             a += 1. if h is None else .80 if who >= len(F) else .10 + .75 * min(1., h / far) ** 1.1      # open ground gives back light of its own, and nothing in the shade is quite black
