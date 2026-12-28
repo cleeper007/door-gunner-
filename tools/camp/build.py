@@ -315,12 +315,12 @@ def ammo(c, size=(1.10, .34, .40), yaw=0., tint=(1.62, 1.46, 1.18), lid=True, ma
     def top(): b((0, H + t, 0), (L / 2 + .012, t, D / 2 + .012), 1.06); [b((x, H + t * 3, 0), (.035, .010, D / 2), .88, fine=True) for x in (-L * .36, L * .36)]
     lid and top()
 def round_(c, M, L=.62, tint=(.27, .30, .19)): lathe([(0, -.5 * L), (.040, -.5 * L), (.044, -.05 * L), (.052, .06 * L), (.050, .22 * L), (.026, .42 * L), (0, .5 * L)], c, 7, PLAIN, tint, M=M)      # one shell, brass or painted
-def drape(boxes, x0, x1, z0, z1, layer=CLOTH, tint=(.80, .84, .55), nx=12, nz=10, tile=.9, lay=.035):      # a sheet thrown over what is there: it lies on every top and falls away from every edge. boxes: (x, z, half length, half depth, yaw, height)
+def drape(boxes, x0, x1, z0, z1, layer=CLOTH, tint=(.60, .66, .44), nx=15, nz=13, tile=.9, lay=.035):      # a sheet thrown over what is there: it lies on every top and falls away from every edge. boxes: (x, z, half length, half depth, yaw, height)
     def h(x, z):
         o = .03
         for bx, bz, hx, hz, a, top in boxes: dx, dz = x - bx, z - bz; u, v = dx * math.cos(a) - dz * math.sin(a), dx * math.sin(a) + dz * math.cos(a); d = math.hypot(max(0, abs(u) - hx - .05), max(0, abs(v) - hz - .05)); o = max(o, top - d * 3.6)
         return o
-    X, Z = np.linspace(x0, x1, nx), np.linspace(z0, z1, nz); ex, ez = (X[1] - X[0]) * .55, (Z[1] - Z[0]) * .55; H = A([[max(h(x + i * ex, z + j * ez) for i in (-1, 0, 1) for j in (-1, 0, 1)) for x in X] for z in Z]); V = A([(x + rr(-.03, .03), 0, z + rr(-.03, .03)) for z in Z for x in X]); V[:, 1] = H.ravel() + lay + .030 * noise3(V, 3.3) * (1 + 1.2 * (H.ravel() < .9 * H.max())); du = np.cumsum(np.c_[np.zeros(nz), np.hypot(np.diff(X)[None], np.diff(H, axis=1))], 1); dv = np.cumsum(np.r_[np.zeros((1, nx)), np.hypot(np.diff(Z)[:, None], np.diff(H, axis=0))], 0); GID[0] += 1; add(V, gridF(nx, nz, True), np.c_[du.ravel(), dv.ravel()] / tile, layer, A([A(tint) * (1 + .22 * float(noise3(v, 2.2))) for v in V]))
+    X, Z = np.linspace(x0, x1, nx), np.linspace(z0, z1, nz); ex, ez = (X[1] - X[0]) * .55, (Z[1] - Z[0]) * .55; H = A([[max(h(x + i * ex, z + j * ez) for i in (-1, 0, 1) for j in (-1, 0, 1)) for x in X] for z in Z]); V = A([(x + rr(-.03, .03), 0, z + rr(-.03, .03)) for z in Z for x in X]); V[:, 1] = H.ravel() + lay + .030 * noise3(V, 3.3) * (1 + 1.2 * (H.ravel() < .9 * H.max())); du = np.cumsum(np.c_[np.zeros(nz), np.hypot(np.diff(X)[None], np.diff(H, axis=1))], 1); dv = np.cumsum(np.r_[np.zeros((1, nx)), np.hypot(np.diff(Z)[:, None], np.diff(H, axis=0))], 0); steep = np.clip(np.hypot(np.gradient(H, axis=1) / (X[1] - X[0]), np.gradient(H, axis=0) / (Z[1] - Z[0])) / 2.5, 0, 1).ravel(); out = norm(V * (1, 0, 1) - A([(x0 + x1) / 2, 0, (z0 + z1) / 2])); V += out * (steep * (.055 * np.sin((V[:, 0] - V[:, 2]) * 17 + 2 * noise3(V * (1, 0, 1), 1.5)) + .03))[:, None]; GID[0] += 1; add(V, gridF(nx, nz, True), np.c_[du.ravel(), dv.ravel()] / tile, layer, A([A(tint) * (1 + .22 * float(noise3(v, 2.2))) for v in V]))
 @model('crates')      # rounds and rice for a battalion: raw boxes, a faded canvas over half of them, one broken open
 def crates():
     B = [(-.72, -.36, .58, .21, .04, 0), (.50, -.40, .58, .21, -.05, 0), (-.68, .12, .58, .21, -.03, 0), (-.60, -.14, .58, .21, .09, .37)]
@@ -334,7 +334,7 @@ def crates2():
     ammo((1.42, 0, .30), (.62, .30, .36), 1.1, (1.30, 1.25, .88)); ammo((1.36, 0, -.22), (.62, .30, .36), .75, (1.30, 1.25, .88)); ammo((1.38, .33, .02), (.62, .30, .36), 1.3, (1.38, 1.30, .92))
     drape([(-.62, .04, .72, .18, 1.55, .64), (-.44, 0, .72, .18, .22, .93), (-.18, .02, .72, .18, 1.6, .64), (-.10, .06, .85, .62, 0, .33)], -1.18, -.05, -.92, 1.02, MAT, (1.12, 1.02, .82), 10, 11, .75); sackpile((.62, .29, -.02), (2, 1), 1.5); sackpile((-1.48, 0, .25), (2, 1), 1.75)
     for i in range(3): lathe([(0, -.42), (.018, -.42), (.020, .02), (.045, .06), (.050, .20), (.018, .40), (0, .44)], (.92 + i * .10, .07, .92 + i * .02), 6, PLAIN, (.30, .33, .20), M=rot(0, .25 + i * .08) @ rot(0, 0, math.pi / 2), fine=i == 2)      # rockets laid out on the ground
-OLIVE, RUST, BLUE = A((.31, .325, .19)), A((.44, .205, .10)), A((.34, .385, .39))
+OLIVE, RUST, BLUE = A((.31, .325, .19)), A((.44, .205, .10)), A((.36, .37, .35))
 def drum(c, col=OLIVE, M=None, dent=None, bottom=False):      # a 200 litre drum. The lid is a piece of its own, and goes first
     M = np.eye(3) if M is None else M; c = A(c, float); ph = rr(0, 50)
     def wear(q, V):      # rust from the rims and hoops down in streaks, sun-bleached above
@@ -368,16 +368,16 @@ def drums3():
     for i, c in enumerate((OLIVE, OLIVE * .85, RUST)): drum((-.86 + i * .60, .425, -.42 + rr(-.04, .04)), c, rot(0, rr(-.04, .04)) @ rot(math.pi / 2), ((rr(0, 6), .45, .13),), True)
     drum((-.55, .93, -.43), BLUE, rot(math.pi / 2), None, True); [box((x, .16, z), (.10, .06, .05), WOOD, (.9, .8, .7), rot(0, .2)) for x in (-1.24, .66) for z in (-.34, .34)]; drum((1.12, 0, -.10), OLIVE * 1.1, rot(0, 4), ((1.2, .6, .14),)); drum((1.22, 0, .56), RUST * .9, rot(0, 2)); stain(-.2, .72, .55)
 
-@model('pit')      # a heavy gun's nest: earth thrown up in a ring and trodden flat inside, bags along the top, fresh branches on the bank
+@model('pit', ground=-.45)      # a heavy gun's nest: earth thrown up in a ring and trodden flat inside, bags along the top, fresh branches on the bank
 def pit():
     n = 40; rows = [(.01, .025, 1), (.75, .02, 1), (1.40, .03, 1), (1.62, .10, 1), (1.76, .44, .8), (1.98, .53, .5), (2.30, .50, .3), (2.70, .30, 0), (3.10, .06, 0), (3.50, -.40, 0)]; V, T = [], []; gate = lambda a: min(1., max(0., (abs((a + math.pi) % (2 * math.pi) - math.pi) - .13) / .20))      # the way in is towards +x
     for j, (r, h, bare) in enumerate(rows):
-        for i in range(n + 1): a = i % n / n * 2 * math.pi; e = gate(a); d = A((math.cos(a), 0, math.sin(a))); w = float(noise3(d * r + (0, 3, 0), 1.3)); q = r + (.13 * w if j > 3 else 0); y = h if h < .05 else (.05 + (h - .05) * e) * (1 + .30 * w); V.append(d * q + (0, y + .015 * float(noise3(d * r, 5.)), 0)); g = max(0, min(1, float(noise3(d * r + 9, .9)) * 1.6 + .45)) * (1 - bare); T.append(A((1, .95, .9)) * (.80 if j < 3 else 1) * (1 - g) + A((.52, .78, .42)) * g)
-    V = A(V); add(V, gridF(n + 1, len(rows), True), V[:, [0, 2]] / 1.3, EARTH, A(T), stay=True)
+        for i in range(n + 1): a = i % n / n * 2 * math.pi; e = gate(a); d = A((math.cos(a), 0, math.sin(a))); w = float(noise3(d * r + (0, 3, 0), 1.3)); q = r + (.13 * w if j > 3 else 0); y = h if h < .05 else (.05 + (h - .05) * e) * (1 + .30 * w); V.append(d * q + (0, y + .015 * float(noise3(d * r, 5.)), 0)); g = max(0, min(1, float(noise3(d * r + 9, .9)) * 1.6 + .45)) * (1 - bare); T.append(A((1.35, 1.2, 1.08)) * (.72 if j < 3 else 1) * (1 - g) + A((1.05, 1.42, .66)) * g)
+    V = A(V); add(V, gridF(n + 1, len(rows)), V[:, [0, 2]] / 1.3, EARTH, A(T), stay=True)
     ring = lambda r, a0, a1, m=28: [(math.cos(a) * r, math.sin(a) * r) for a in np.linspace(a0, a1, m)]; bags(ring(1.98, .36, 2 * math.pi - .36), 2, .47, .02); bags(ring(1.96, 1.2, 2.6, 8), 1, .80, 0); bags(ring(1.96, 4.2, 5.0, 5), 1, .80, 0)
     for a in (.33, -.33): [bag((math.cos(a) * r, .10 + .16 * k, math.sin(a) * r), -a + rr(-.1, .1), tilt=rr(-.1, .1)) for k, r in ((0, 1.95), (0, 2.42), (1, 2.05))]      # shoring up either side of the way in
     for i in range(11): a = .75 + i * .47 + rr(-.12, .12); d = A((math.cos(a), 0, math.sin(a))); s = A((-d[2], 0, d[0])); frond(d * 2.12 + (0, .66 if i % 3 else .92, 0), d * .9 + (0, -.36, 0) + s * rr(-.7, .7), rr(1.1, 1.45), (.50, .74, .34), d * .4 + (0, 1, 0), .46, .10, 2)
-    for _ in range(16): a = rr(.5, 5.8); q = rr(2.4, 3.1); tuft((math.cos(a) * q, float(np.interp(q, [r[0] for r in rows], [r[1] for r in rows])), math.sin(a) * q), rr(.24, .42))
+    for _ in range(34): a = rr(.4, 5.9); q = rr(2.4, 3.3); tuft((math.cos(a) * q, float(np.interp(q, [r[0] for r in rows], [r[1] for r in rows])), math.sin(a) * q), rr(.24, .42))
     ammo((-1.12, .03, .72), (.62, .28, .34), .9, (1.35, 1.28, .92)); ammo((-1.02, .34, .78), (.62, .28, .34), 1.1, (1.35, 1.28, .92)); ammo((.30, .03, 1.28), (.62, .28, .34), .15, (1.35, 1.28, .92), lid=False); tube([(.12, .33, 1.24), (.30, .38, 1.28), (.52, .36, 1.22), (.66, .16, 1.10), (.62, .05, .92)], .032, PLAIN, (.55, .42, .18), 5)      # a belt pulled out of its box
     for _ in range(18): a, q = rr(0, 6.28), rr(.35, 1.2); p = A((math.cos(a) * q, .045, math.sin(a) * q)); d = norm(A((rr(-1, 1), 0, rr(-1, 1)))); tube([p, p + d * .11], .014, PLAIN, (.62, .46, .18), 4, False, fine=True)      # spent brass
 GH = 1.42      # how high the gun swings on its stand
