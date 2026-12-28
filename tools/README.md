@@ -52,6 +52,7 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 | `leaves/` | `tex/fol_*.webp` and `models/fol.json`: leaves, boughs, bark | Python with `bpy` and `opencv-python-headless` |
 | `fire/` | the explosion and fire sheets, `models/fx.json` | Python, see each file |
 | `crew/` | the men | its own README |
+| `cabin/` | `models/cabin.bin` and `tex/cb_*.webp`: the inside of our own ship | its own README |
 | `ui/`, `voice/` | map, lettering, radio voices | Python, see each file |
 
 Sky, for example:
