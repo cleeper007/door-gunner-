@@ -1,4 +1,4 @@
-// Aircraft, the door gun, and everything in the camps. Shapes and textures come from tools/bl.
+// Aircraft, the door gun, and the things in the camps that break. The buildings are in camp.js. Shapes and textures come from tools/bl.
 {
   const { lerp, noise, clamp, smooth } = G, PI = Math.PI;
   const mats = {};
@@ -144,7 +144,7 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
   // ---------- targets and scenery that breaks ----------
   const pmat = G.propMat = () => mats.prop || (mats.prop = G.mat(new THREE.MeshLambertMaterial({ map: G.tex.props_c, side: THREE.DoubleSide })));
   const prop = (k, sc, gr = new THREE.Group()) => { gr.add(mesh(G.sculpt['p_' + k], pmat())); gr.scale.setScalar(sc); return gr; };
-  G.models.tower = () => prop('tower', 1.2); G.models.drums = () => prop('drums', 1.4); G.models.crates = () => prop('crates', 1.36); G.models.sampan = () => prop('boat', 1.36);
+  G.models.drums = () => prop('drums', 1.4); G.models.crates = () => prop('crates', 1.36); G.models.sampan = () => prop('boat', 1.36);
   G.models.aa = () => { const g = prop('pit', 1.42); g.add(mesh(G.sculpt.p_mount, pmat())); const gun = new THREE.Group(); gun.add(mesh(G.sculpt.p_dshk, pmat())); gun.position.y = 1.22; g.add(gun); g.userData.gun = gun; return g; };
   G.models.phantom = () => { const g = new THREE.Group(); g.add(mesh(G.sculpt.phantom, hull('phantom'))); for (const s of [-1, 1]) for (const [l, r, o] of [[4.2, .36, .35], [2.4, .24, .8]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateZ(PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.1, .7), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set(-6.6 - l / 2, -.14, s * 1.05); g.add(f); } g.scale.setScalar(1.15); return g; };
   let can = null; G.models.canister = () => { if (can) return mesh(can, lam(), false); const B = new G.Builder(); B.cap(.4, 2.2, { rot: [0, 0, PI / 2], color: '#c9ccc0' }, 4, 9); B.box(.5, .9, .05, { at: [-1.4, 0, 0], color: '#9ea192' }); return mesh(can = B.build(), lam(), false); };

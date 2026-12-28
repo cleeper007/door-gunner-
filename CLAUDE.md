@@ -29,7 +29,7 @@ Run the studio with no arguments for the full list of words. Add a line to `tool
 
 ## Where things are
 
-- `js/util.js` maths, file loading, the list of textures. `js/land.js` terrain, river, paddies, reflections. `js/flora.js` every plant. `js/world.js` light moods, sky, haze, rain. `js/models.js` aircraft, gun, props. `js/cabin.js` the inside of our own ship, its light and its loose bits. `js/men.js` soldiers. `js/fx.js` smoke, explosions, tracers, picture finish. `js/audio.js` sound. `js/intro.js` opening film. `js/game.js` rules, HUD, menus. `js/dev.js` the dev panel, loaded only with `?dev`.
+- `js/util.js` maths, file loading, the list of textures. `js/land.js` terrain, river, paddies, reflections. `js/flora.js` every plant. `js/world.js` light moods, sky, haze, rain. `js/models.js` aircraft, gun, props. `js/cabin.js` the inside of our own ship, its light and its loose bits. `js/camp.js` houses, watchtowers, bunkers, and how they burn and fall down. `js/men.js` soldiers. `js/fx.js` smoke, explosions, tracers, picture finish. `js/audio.js` sound. `js/intro.js` opening film. `js/game.js` rules, HUD, menus. `js/dev.js` the dev panel, loaded only with `?dev`.
 - `tex/` and `models/` are baked by the scripts in `tools/`. Change the script and bake again; do not paint over the result.
 - `G` is the shared object. `G.debug` exposes the running game to the tools.
 

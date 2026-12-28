@@ -53,6 +53,7 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 | `fire/` | the explosion and fire sheets, `models/fx.json` | Python, see each file |
 | `crew/` | the men | its own README |
 | `cabin/` | `models/cabin.bin` and `tex/cb_*.webp`: the inside of our own ship | its own README |
+| `camp/` | `models/camp.bin` and `tex/camp_*.webp`: houses, watchtowers, bunkers and fences | its own README |
 | `ui/`, `voice/` | map, lettering, radio voices | Python, see each file |
 
 Sky, for example:
