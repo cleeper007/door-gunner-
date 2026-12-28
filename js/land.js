@@ -25,6 +25,8 @@
       mx /= t; mz /= t; let r = 0; for (let q = 0; q < t; q++) { const x = st[q] % N - mx, z = (st[q] / N | 0) - mz; xx += x * x; zz += z * z; xz += x * z; r = Math.max(r, x * x + z * z); } const a = Math.atan2(D, C) / 4, l = Math.atan2(2 * xz, xx - zz) / 2; let g = Math.abs(Math.cos(a - l)) > .707 ? a : a + Math.PI / 2; g = (g + 2 * Math.PI) % Math.PI; const b = Math.round(g / Math.PI * 256) & 255; for (let q = 0; q < t; q++) PA[st[q]] = b; G.plots.push({ id, kind: Math.min(4, (c - 40) / 40 | 0), x: ((mx + .5) / N - .5) * S, z: ((mz + .5) / N - .5) * S, r: Math.sqrt(r) * S / N + .5, ang: b / 256 * Math.PI, area: t * (S / N) ** 2 }); }
     // ground textures go into two array textures: colour (alpha = occlusion) and normal
     const names = ['grass', 'litter', 'mud', 'dirt', 'rice'], C = [], M = []; for (const k of names) { C.push((await pixels('gr_' + k + '_c')).data); M.push((await pixels('gr_' + k + '_n')).data); }
+    // the shade between blades, leaves and clods is kept in the blue of the normal map. It goes into the colour's alpha, every layer brought to the same middle and spread so that none wins everywhere
+    C.forEach((c, j) => { const m = M[j]; let a = 0, v = 0; const n = c.length / 4; for (let i = 0; i < n; i++) a += m[i * 4 + 2]; a /= n; for (let i = 0; i < n; i++) v += (m[i * 4 + 2] - a) ** 2; const k = 40 / Math.max(12, Math.sqrt(v / n)); for (let i = 0; i < n; i++) c[i * 4 + 3] = clamp(153 + (m[i * 4 + 2] - a) * k, 8, 255); });
     const w = Math.round(Math.sqrt(C[0].length / 4)), pack = (L, srgb) => { const d = new Uint8Array(w * w * 4 * L.length); L.forEach((a, i) => d.set(a, i * w * w * 4)); const t = new THREE.DataArrayTexture(d, w, w, L.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     G.gndC = pack(C, true); G.gndN = pack(M, false);
   };
@@ -56,19 +58,26 @@
     const M = low ? 256 : 384, step = S / M, pos = [], nor = [], e = 1.2, vn = (x, z) => { const r = Math.hypot(x, z), d = r > 250 ? 9 : e, a = G.h(x + d, z) - G.h(x - d, z), b = G.h(x, z + d) - G.h(x, z - d), l = 1 / Math.hypot(a, 2 * d, b); return [-a * l, 2 * d * l, -b * l]; };
     const vert = (x, z) => { pos.push(x, G.h(x, z), z); nor.push(...vn(x, z)); };
     for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) vert(clamp(-S / 2 + i * step, -255.4, 255.4), clamp(-S / 2 + j * step, -255.4, 255.4));
-    const ringStart = pos.length / 3, per = M * 4, edge = []; for (let i = 0; i < M; i++) edge.push([i, 0]); for (let i = 0; i < M; i++) edge.push([M, i]); for (let i = M; i > 0; i--) edge.push([i, M]); for (let i = M; i > 0; i--) edge.push([0, i]);
-    const rings = []; for (let r = 255.4, d = step * 1.3; r < 2350; d *= low ? 1.16 : 1.1) { r += d; rings.push(r); } for (const r of rings) for (const [i, j] of edge) { const x = -1 + 2 * i / M, z = -1 + 2 * j / M, l = Math.hypot(x, z), k = lerp(1, 1 / l, smooth(260, 900, r)); vert(x * r * k, z * r * k); }
+    const per = M * 4, edge = []; for (let i = 0; i < M; i++) edge.push([i, 0]); for (let i = 0; i < M; i++) edge.push([M, i]); for (let i = M; i > 0; i--) edge.push([i, M]); for (let i = M; i > 0; i--) edge.push([0, i]);
+    // rings never stand more than 14 m apart out to 1100 m, or the hills lose the shape their trees were planted on. Past 400 m every second point round the ring is left out to pay for it. Phones keep wide rings
+    const rings = []; for (let r = 255.4, d = step * 1.3; r < 2350; d = low ? d * 1.16 : r < 1100 ? Math.min(d * 1.1, 14) : d * 1.12) { r += d; rings.push(r); } const HALF = low ? 1e9 : rings.findIndex(r => r > 400), ringAt = []; for (let q = 0, a = pos.length / 3; q < rings.length; q++) { ringAt.push(a); a += q < HALF ? per : per / 2; }
+    rings.forEach((r, q) => { for (let t = 0; t < per; t += q < HALF ? 1 : 2) { const [i, j] = edge[t], x = -1 + 2 * i / M, z = -1 + 2 * j / M, l = Math.hypot(x, z), k = lerp(1, 1 / l, smooth(260, 900, r)); vert(x * r * k, z * r * k); } });
     const P = new THREE.Float32BufferAttribute(pos, 3), NN = new THREE.Float32BufferAttribute(nor, 3), idx = [];
     const chunk = (list) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('normal', NN); g.setIndex(list); const b = new THREE.Box3(), v = new THREE.Vector3(); for (const i of list) b.expandByPoint(v.fromBufferAttribute(P, i)); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); return g; };
     const CN = 6, cs = M / CN | 0; for (let cj = 0; cj < CN; cj++) for (let ci = 0; ci < CN; ci++) { const l = []; for (let j = cj * cs; j < (cj === CN - 1 ? M : (cj + 1) * cs); j++) for (let i = ci * cs; i < (ci === CN - 1 ? M : (ci + 1) * cs); i++) { const a = j * (M + 1) + i, b = a + 1, c = a + M + 1, d = c + 1; l.push(a, c, b, b, c, d); } idx.push(l); }
-    const ringI = (r, k) => r < 0 ? edge[k % per][1] * (M + 1) + edge[k % per][0] : ringStart + r * per + k % per; for (let q = 0; q < 8; q++) { const l = []; for (let r = -1; r < rings.length - 1; r++) for (let k = q * per / 8; k < (q + 1) * per / 8; k++) { const a = ringI(r, k), b = ringI(r, k + 1), c = ringI(r + 1, k), d = ringI(r + 1, k + 1); l.push(a, b, c, b, d, c); } idx.push(l); }
+    const ringI = (r, k) => r < 0 ? edge[k % per][1] * (M + 1) + edge[k % per][0] : ringAt[r] + (r < HALF ? k % per : (k % per) >> 1); for (let q = 0; q < 8; q++) { const l = []; for (let r = -1; r < rings.length - 1; r++) for (let k = q * per / 8, w = r + 1 < HALF ? 1 : 2; k < (q + 1) * per / 8; k += w) { const a = ringI(r, k), b = ringI(r, k + w), c = ringI(r + 1, k), d = ringI(r + 1, k + w); if (w > 1 && r < HALF) { const m = ringI(r, k + 1); l.push(a, m, c, m, d, c, m, b, d); } else l.push(a, b, c, b, d, c); } idx.push(l); }
+    // the ground as it is drawn, rather than as it is mapped: far trees stand on this, so none hangs in the air or sinks where the rings are wide apart
+    G.hMesh = (x, z) => { const ax = Math.abs(x), az = Math.abs(z), m = Math.max(ax, az); if (m <= 255.4) return G.h(x, z); const D = Math.hypot(x, z), l = D / m, far = r => r * lerp(l, 1, smooth(260, 900, r)); let a = -1, b = rings.length - 1; if (D >= far(rings[b])) return G.h(x, z); while (b - a > 1) { const c = a + b >> 1; if (far(rings[c]) < D) a = c; else b = c; }
+      const u = x / m, v = z / m, on = r => { const R = far(r) / l; return G.h(u * R, v * R); }, r0 = a < 0 ? 255.4 : rings[a], d0 = far(r0), t = (D - d0) / (far(rings[b]) - d0); return lerp(on(r0), on(rings[b]), t); };
 
     const mat = G.mat(new THREE.MeshLambertMaterial({}), function landHook(s) {
       for (const k of ['uLand', 'uPlot', 'uGC', 'uGN', 'uCan', 'uFar', 'uRefl', 'uReflM', 'uReflOn', 'uFocus', 'uWave', 'uGlow', 'uFlash', 'uSunL', 'uAmbL']) s.uniforms[k] = U[k];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNw=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
-        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}${G.BURNLIB}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
+        vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}
+        // treetops from above: how domed, which way the dome leans, and a number for each tree
+        vec4 crowns(vec2 p){vec2 i=floor(p);vec4 b=vec4(-1.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 c=i+vec2(x,y);float r=h21(c),s=.62+.42*fract(r*57.3);vec2 d=(p-c-.2-.6*vec2(r,fract(r*91.7)))/s;float h=(1.-dot(d,d))*s;if(h>b.x)b=vec4(h,d,fract(r*13.7));}return b;}${G.BURNLIB}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
         // each layer is sampled twice at different turns and sizes so the tile never shows
         vec4 lay(float i,vec2 q,float s,float k,out vec2 n){vec2 a=q/s,b=mat2(.809,.588,-.588,.809)*q/(s*1.73)+.37;vec4 A=texture(uGC,vec3(a,i)),B=texture(uGC,vec3(b,i));vec2 na=texture(uGN,vec3(a,i)).xy*2.-1.,nb=mat2(.809,-.588,.588,.809)*(texture(uGN,vec3(b,i)).xy*2.-1.);float m=smoothstep(.35,.65,k+(A.a-B.a)*.5);n=mix(na,nb,m);return mix(A,B,m);}`)
         .replace('#include <color_fragment>', `{
@@ -79,10 +88,10 @@
         vec2 nG,nL,nM,nD,nR;vec4 g=lay(0.,q,5.,mic,nG),l=lay(1.,q,4.6,mic,nL),m=lay(2.,q,7.,mic,nM),d=lay(3.,q,6.5,mic,nD);
         float dry=smoothstep(.42,.68,mac*.7+mid*.3);vec3 cg=g.rgb*mix(vec3(.86,.98,.8),vec3(1.62,1.24,.98),dry)*(.72+.56*mid);
         vec3 cl=l.rgb*mix(vec3(.62,.72,.5),vec3(.95,.95,.8),mid),cm=m.rgb*mix(vec3(.85),vec3(1.12,1.06,.95),mid),cd=d.rgb*(.62+.5*mid)*vec3(.92,.86,.82);
-        float steep=1.-gNw.y;float wj=smoothstep(.25,.7,L.a+(mid-.5)*.5);
+        float grit=1.,steep=1.-gNw.y;float wj=smoothstep(.25,.7,L.a+(mid-.5)*.5);
         float wd=smoothstep(.28,.72,L.b+(mid-.5)*.7)*smoothstep(.0,.2,L.b);
         float wm=max(smoothstep(1.7,.5,vW.y+(mid-.5)*1.2),smoothstep(.16,.34,steep)*step(vW.y,4.));if(!in_)wm=smoothstep(1.4,.3,vW.y);
-        vec4 w=vec4(1.,wj*1.6,wm*2.4,wd*2.2);w*=vec4(.3+g.a,.3+l.a,.3+m.a,.4+d.a);w.x*=(1.-wj*.8)*(1.-wm)*(1.-wd);w=max(w-max(max(w.x,w.y),max(w.z,w.w))*.45,0.);w/=w.x+w.y+w.z+w.w;
+        vec4 w=vec4(1.,wj*1.6,wm*2.4,wd*2.2);w*=vec4(.3+g.a,.3+l.a,.3+m.a,.4+d.a);w.x*=(1.-wj*.8)*(1.-wm)*(1.-wd);w=max(w-max(max(w.x,w.y),max(w.z,w.w))*.45,0.);w/=w.x+w.y+w.z+w.w;grit=dot(w,vec4(g.a,l.a,m.a,d.a));
         { // open ground: tussocks, straw and worn earth, so it never reads as lawn from the air
           float tu=vn(q*.85+3.)*.5+vn(q*2.1)*.32+vn(q*5.3)*.18,pt=fb(q*.055+20.);cg*=mix(.52,1.32,smoothstep(.30,.68,tu));cg=mix(cg,dot(cg,vec3(.4))*vec3(1.45,1.12,.55),smoothstep(.46,.70,pt+(tu-.5)*.5)*.55);cg=mix(cg,cd*.85,smoothstep(.60,.74,vn(q*.33+40.)*.7+tu*.4)*.55);}
         vec3 c=cg*w.x+cl*w.y+cm*w.z+cd*w.w;vec2 nn=nG*w.x*.8+nL*w.y+nM*w.z*1.2+nD*w.w*1.2;gWet=0.;
@@ -91,15 +100,15 @@
         // cut banks: rain grooves down the face, bedding bands, a dark undercut below the turf
         {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01){
           // the face is textured from the side, whichever way it looks, and never from above, which would drag every grain down it
-          vec3 aw=pow(abs(gNw)+.001,vec3(4.));aw/=aw.x+aw.y+aw.z;vec2 nx,nz,ny;vec4 kx=lay(2.,vec2(vW.z,vW.y*1.25),3.4,mic,nx),kz=lay(2.,vec2(vW.x+17.,vW.y*1.25),3.4,mic,nz),ky=lay(3.,q,3.1,mic,ny),k1=kx*aw.x+kz*aw.z+ky*aw.y;vec2 kn=nx*aw.x+nz*aw.z+ny*aw.y;
+          vec3 aw=pow(abs(gNw)+.001,vec3(4.));aw/=aw.x+aw.y+aw.z;vec2 nx,nz,ny;vec4 kx=lay(2.,vec2(vW.z,vW.y*1.25),3.4,mic,nx),kz=lay(2.,vec2(vW.x+17.,vW.y*1.25),3.4,mic,nz),ky=lay(3.,q,3.1,mic,ny),k1=kx*aw.x+kz*aw.z+ky*aw.y;float ka=mix(1.,k1.a*1.67,.6);vec2 kn=nx*aw.x+nz*aw.z+ny*aw.y;
           // it falls away in slabs: wide bays and shoulders, thin bedding that wanders, short gullies that start and stop, and wet earth low down
           float along=q.x*.8+q.y*.6,sl=fb(q*.16+vec2(3.,vW.y*.10)),bd=vn(vec2(vW.y*3.1+fb(q*.12)*5.,along*.10))*.6+vn(vec2(vW.y*8.5+fb(q*.2+5.)*6.,along*.22))*.4,gu=smoothstep(.55,.80,vn(vec2(along*.85+vW.y*.5,vW.y*.55+sl*4.)))*smoothstep(.42,.62,sl),pk=vn(q*2.3+vW.y*2.7)*.5+vn(q*5.9-vW.y*6.1)*.5;
-          vec3 clay=mix(vec3(.070,.044,.026),vec3(.165,.110,.064),clamp(sl*1.5-.25,0.,1.));clay=mix(clay,vec3(.120,.098,.070),smoothstep(.55,.75,bd)*.55);clay*=.62*(.18+1.65*k1.a*k1.a+.35*k1.a)*(.42+1.15*pk)*(1.-.6*gu)*mix(.55,1.,smoothstep(.25,1.5,vW.y+sl));
+          vec3 clay=mix(vec3(.070,.044,.026),vec3(.165,.110,.064),clamp(sl*1.5-.25,0.,1.));clay=mix(clay,vec3(.120,.098,.070),smoothstep(.55,.75,bd)*.55);clay*=.62*(.18+1.65*ka*ka+.35*ka)*(.42+1.15*pk)*(1.-.6*gu)*mix(.55,1.,smoothstep(.25,1.5,vW.y+sl));
           float turf=smoothstep(.44,.62,vn(q*.75+9.)*.40+pk*.30+sl*.42+(vW.y-1.3)*.16-steep*.12);clay=mix(clay,mix(cg*.7,cl*.8,smoothstep(.4,.6,sl))*(.40+.9*pk),turf*.94);c=mix(c,clay,bank*.92);nn=mix(nn,kn*2.2+vec2(pk-.5,bd-.5)*1.1,bank*.85);}}
         c*=mix(1.,.55,smoothstep(.55,.04,vW.y)*step(vW.y,1.));
         // paddies
         vec2 pc=in_?texture2D(uPlot,uv).rg:vec2(0.);float code=pc.r*255.;if(code>30.&&L.g>.35){float kind=floor((code-40.)/40.),rn=fract((code-40.)/40.)*1.6;float ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10,inn=kind<1.5?smoothstep(.86,.93,ed):smoothstep(.74,1.,ed);
-          float pa=pc.g*3.2125;vec2 pd=vec2(cos(pa),sin(pa));float rowc=dot(q,vec2(-pd.y,pd.x));vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);
+          float pa=pc.g*3.2125;vec2 pd=vec2(cos(pa),sin(pa));float rowc=dot(q,vec2(-pd.y,pd.x));vec3 fc;vec2 fn;vec4 r=lay(4.,q,4.,mic,nR);grit=mix(grit,kind<1.5||kind>3.5?m.a:r.a,inn);
           if(kind<1.5){ // still water over a puddled bed. The bed is uneven: shallows turn pale, and in some plots a few smears of mud stand clear
             float bed=fb(q*.15+rn*40.)*.72+vn(q*.85+rn*9.)*.18+vn(q*3.3)*.10,lo=rn>.55?.57:.66,mudl=smoothstep(lo,lo+.03,bed),shal=smoothstep(lo-.16,lo,bed);
             // stirred silt hangs in clouds, brown where it is thick, and the harrow leaves soft lines along the plot
@@ -114,9 +123,12 @@
           if(kind<1.5)c*=mix(1.,.34,smoothstep(.40,.84,ed));c=mix(c,fc,inn);nn=mix(nn,fn,inn);if(kind<1.5)gNw=normalize(mix(gNw,vec3(0.,1.,0.),inn*.96));}
         {float wr=uRain*(w.z+w.w*.8);c*=mix(vec3(1.),vec3(.82,.62,.50),wr*.8);gWet=max(gWet,wr*mix(.30,.70,smoothstep(.50,.36,mid)));}gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
-        float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
+        float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92*step(hill,.01));
+        // close to, every hollow between blades and clods is in shade
+        c*=mix(1.,mix(.52,1.32,grit),smoothstep(140.,50.,dist)*(1.-gWet));
         {float bn=burnAt(q,(mic-.5)*6.+(vn(q*1.3)-.5)*4.+(vn(q*3.1)-.5)*2.);if(bn>.01)c=mix(c,vec3(.020,.017,.014)*(.6+.9*vn(q*2.3))+c*.10,bn*.92*(1.-min(gWet*1.4,1.)));}
         nn*=smoothstep(230.,40.,dist)*.9;gNw=normalize(gNw+vec3(nn.x,0.,-nn.y)*(1.-gWet));
+        {float hw=hill*wj;if(hw>.01){vec4 cr=crowns(q/7.5);float top=smoothstep(0.,.75,cr.x);vec3 lf=mix(vec3(.034,.056,.017),vec3(.082,.098,.034),cr.w*.6+mid*.4);c=mix(c,lf*(.16+1.05*top)*(.75+.5*vn(q*1.1)),hw);gNw=normalize(gNw+vec3(cr.y,0.,cr.z)*1.5*hw);}}
         vec4 cn=in_?texture2D(uCan,uv):vec4(0.);gOcc=1.-.62*cn.r;gFarS=in_?mix(1.,texture2D(uFar,uv).r,smoothstep(88.,106.,max(abs(q.x-uFocus.x),abs(q.y-uFocus.z)))):mix(.5,1.,hill*0.+.5);
         diffuseColor.rgb=c;}`).replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);')
         .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse*=gFarS;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=gOcc;')
@@ -128,7 +140,7 @@
     idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.renderOrder = G.ORDER.land; m.matrixAutoUpdate = false; scene.add(m); });
     // the mirror picture is half size and rippled, so it gets the same ground from every second point: a quarter of the triangles
     if (!low) { const two = []; for (let cj = 0; cj < CN; cj++) for (let ci = 0; ci < CN; ci++) { const l = []; for (let j = cj * cs; j < (cj === CN - 1 ? M : (cj + 1) * cs); j += 2) for (let i = ci * cs; i < (ci === CN - 1 ? M : (ci + 1) * cs); i += 2) { const a = j * (M + 1) + i, b = a + 2, c = a + 2 * (M + 1), d = c + 2; l.push(a, c, b, b, c, d); } two.push(l); }
-      const last = rings.length - 1; for (let q = 0; q < 8; q++) { const l = []; for (let r = -1; r < last; r += 2) for (let k = q * per / 8, s = Math.min(r + 2, last); k < (q + 1) * per / 8; k += 2) { const a = ringI(r, k), b = ringI(r, k + 2), c = ringI(s, k), d = ringI(s, k + 2); l.push(a, b, c, b, d, c); } two.push(l); }
+      const last = rings.length - 1; for (let q = 0; q < 8; q++) { const l = []; for (let r = -1, w; r < last; r += w) { w = r < HALF ? 2 : 4; for (let k = q * per / 8, s = Math.min(r + w, last); k < (q + 1) * per / 8; k += 2) { const a = ringI(r, k), b = ringI(r, k + 2), c = ringI(s, k), d = ringI(s, k + 2); l.push(a, b, c, b, d, c); } } two.push(l); }
       two.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.renderOrder = G.ORDER.land; m.layers.set(2); m.matrixAutoUpdate = false; scene.add(m); }); }
 
     // ---------- river ----------
@@ -151,7 +163,7 @@
         float s=max(dot(R,uSun),0.);vec3 sp;{float sw=1./(1.+sg*14.);sp=uSunCol*(pow(s,700.*sw)*15.*sw*sw+pow(s,60.)*.5)*uGlow*(1.-rf.a)*far_;}
         body+=mix(bed,silt,1.-exp(-dep*3.2))*flareAt(vW,vec3(0.,1.,0.),0.);sp+=flareGlint(vW,R,420.);vec3 c=mix(body,rf.rgb,clamp(F*1.45+mix(.085,.17,rf.a),0.,.97))+sp;
         // the bridge posts: a dark line where each one stands in the water and a short broken wake below it
-        {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;if(a.y>0.){float w=.10+a.y*.20,e=abs(abs(a.x)-w);float k=exp(-e*e*260.)*exp(-a.y*.55)*(.35+.9*vn(vec2(a.x*5.,a.y*3.-t*2.4)));c+=lt*vec3(.30,.27,.21)*k*.55;}}}}
+        {vec2 b=q-vec2(${(G.river(4)).toFixed(3)},4.);if(abs(b.x)<25.&&abs(b.y)<9.){float pi_=floor((b.x+23.)/5.111+.5);float py=b.y>0.?1.35:-1.35;vec2 a1=vec2(b.x+23.-pi_*5.111,b.y-1.35),a2=vec2(a1.x,b.y+1.35);float rg=min(length(a1),length(a2));c*=1.-.55*exp(-max(rg-.12,0.)*6.);for(int i=0;i<2;i++){vec2 a=i==0?a1:a2;float al=dot(a,fl),ac=dot(a,sd)+(n3.x+n4.y)*.16*smoothstep(0.,.8,al);if(al>0.&&al<3.){float w=.11+al*.15+.05*vn(vec2(al*3.-t*1.3,pi_)),e=abs(abs(ac)-w);float k=exp(-e*e*mix(190.,50.,min(al,1.)))*exp(-al*1.5)*smoothstep(.25,.75,vn(vec2(ac*6.+pi_*7.,al*5.-t*2.8)));c+=lt*vec3(.30,.27,.21)*k*.6;}}}}
         // scum lines that drift with the current, and a thin lapping edge
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`

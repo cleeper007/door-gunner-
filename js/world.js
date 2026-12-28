@@ -1,13 +1,13 @@
 // The valley: sky, light, fog, terrain, river, paddies, jungle, camps, mountains.
 {
   const { clamp, lerp, smooth, fbm, noise } = G, C = h => new THREE.Color(h);
-  const R = G.seeded(1968), rr = (a, b) => a + R() * (b - a);
+  let R = G.seeded(1968); const rr = (a, b) => a + R() * (b - a);
 
   // ---------- shared uniforms and lighting moods ----------
   const U = G.U = {
     uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, .2, -1) }, uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) },
     uSky: { value: null }, uSkyK: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: C(0) }, uGlow: { value: 1 }, uDisc: { value: .997 }, uCloud: { value: .4 }, uCloudLit: { value: C(0) }, uCloudDark: { value: C(0) }, uStars: { value: 0 },
-    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uFSh: { value: new THREE.Vector3() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
+    uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uGloom: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uFSh: { value: new THREE.Vector3() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
     uBurn: { value: [0, 1, 2].map(() => new THREE.Vector4(9e3, 9e3, 9e3, 9e3)) }, uBurnK: { value: [0, 0, 0] }, uAsh: { value: new THREE.Vector4(9e3, 9e3, 9e3, 9e3) } // uAsh: two houses burnt down before we came.
     // strips burnt by napalm: ends of each strip, and how far gone it is
   };
@@ -15,7 +15,7 @@
   G.moods = {
     dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.12, stars: 0, rain: 0 },
     haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.0, stars: 0, rain: 0 },
-    monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, amb: .75, water: '#6a5b3c', exp: 1.18, stars: 0, rain: 1 },
+    monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, gloom: 1, amb: .75, water: '#6a5b3c', exp: 1.18, stars: 0, rain: 1 },
     night: { sky: 'night', skyK: [.055, .085, .130], sun: [.35, .42, -.9], disc: .8, sunL: [.25, .34, .47], hemS: [.052, .074, .108], hemG: [.022, .028, .032], ray: .2, mist: .005, csh: .35, den: .0014, glow: .10, amb: .2, water: '#3b4238', exp: 1.5, sat: .62, stars: 1, rain: 0 },
     dawn: { sky: 'dawn', skyK: [.92, .82, .90], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.08, stars: 0, rain: 0 }
   };
@@ -27,13 +27,15 @@
   // the sky dome is a baked picture; haze takes its colour from the blurred horizon of that same picture, so far hills melt into it
   const SKYFN = 'vec3 skyBase(vec3 d){return skyTex(d,0.)+uFlash*vec3(.5,.55,.65);}';
   // haze lies low: the peaks stand up out of it and their feet are lost (airFog, below)
-  const FOGLIB = G.FOGLIB = `uniform vec3 uSkyK;uniform float uFogDen,uMist;uniform sampler2D uSky;
+  const FOGLIB = G.FOGLIB = `uniform vec3 uSkyK;uniform float uFogDen,uMist,uGloom;uniform sampler2D uSky;
   vec3 skyTex(vec3 d,float lod){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,0.0005,1.),.588235)),lod).rgb;return c*c*6.*uSkyK;}
   float fgH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float fgN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fgH(i),fgH(i+vec2(1,0)),f.x),mix(fgH(i+vec2(0,1)),fgH(i+vec2(1,1)),f.x),f.y);}
   vec3 airFog(vec3 c,vec3 dir,float d){float hy=smoothstep(35.,210.,cameraPosition.y+dir.y*d),f=exp(-uFogDen*uFogDen*d*d*(1.-.66*hy));float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
     float m=uMist*6.5/abs(dy)*abs(exp(-y1/6.5)-exp(-y0/6.5));vec2 w=(cameraPosition+dir*d).xz;m*=.3+1.5*smoothstep(.3,.75,fgN(w*.015+uTime*.02)*.65+fgN(w*.047-uTime*.03)*.35);
-    f*=exp(-m*smoothstep(6.,40.,d));return mix(c,skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*mix(.6,.22,hy),dir.z)),6.4),(1.-f)*.98);}`;
+    f*=exp(-m*smoothstep(6.,40.,d));vec3 hz=skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*mix(.6,.22,hy),dir.z)),6.4);
+    if(uGloom>0.){vec3 bh=skyTex(dir,6.);hz=mix(hz,min(hz,bh*.86),uGloom*smoothstep(120.,800.,d));} {float pk=max(hz.r,max(hz.g,hz.b));hz*=min(1.,mix(1.1,9.,smoothstep(120.,900.,d))/pk);} /* air close by is thin: it may glow when we look at a low sun through it, but not hide the trees */ /* under a dark storm the horizon is the brightest strip there is: a far ridge fades to the cloud behind it, never to something paler */
+    return mix(c,hz,(1.-f)*.98);}`;
   const CH = THREE.ShaderChunk;
   CH.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
   CH.fog_vertex = '#ifdef USE_FOG\nvFogV = mvPosition.xyz;\n#endif';
@@ -51,7 +53,7 @@
     .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n#if UNROLLED_LOOP_INDEX == 3\ndirectLight.color*=mix(1.,flSh,uFSh.x);\n#elif UNROLLED_LOOP_INDEX == 4\ndirectLight.color*=mix(1.,flSh,uFSh.y);\n#endif');
   CH.lights_pars_begin = 'uniform vec3 uFSh;\n' + CH.lights_pars_begin;
   // every built-in material goes through this so it gets the shared uniforms
-  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uFSh', 'uBurn', 'uBurnK', 'uAsh']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
+  G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uGloom', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uFSh', 'uBurn', 'uBurnK', 'uAsh']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
   G.BURNLIB = 'uniform vec4 uBurn[3];uniform float uBurnK[3];uniform vec4 uAsh;float burnAt(vec2 q,float j){float b=smoothstep(11.,6.,min(distance(q,uAsh.xy),distance(q,uAsh.zw))+j*.5)*.9;for(int i=0;i<3;i++){vec2 a=uBurn[i].xy,d=uBurn[i].zw-a;float t=clamp(dot(q-a,d)/max(dot(d,d),.01),0.,1.);b=max(b,smoothstep(16.,9.,distance(q,a+d*t)+j)*uBurnK[i]);}return b;}';
@@ -59,6 +61,12 @@
   vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.022+pow(a,k*.5)*.0014+pow(a,k*.10)*.00022);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };
+
+  // the limestone towers are packed as steps from one number to the next, a byte where they fit (tools/land/karst.py)
+  G.prepKarst = async () => { const f = await G.blobs.karst.arrayBuffer(), hl = new DataView(f).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(f, 4, hl))), b = new Uint8Array(f, 4 + hl); G.karst = {};
+    for (const k in H) { const m = H[k], n = m.n, P = new Float32Array(n * 3), N = new Int8Array(n * 4), A = new Uint8Array(n * 4), I = new Uint16Array(m.t * 3), g = new THREE.BufferGeometry(); let p = m.at; const run = (c, put) => { for (let i = 0, v = 0; i < c; i++) { let z = b[p++]; if (z > 254) { z = b[p] | b[p + 1] << 8; p += 2; } v += z & 1 ? -(z + 1 >> 1) : z >> 1; put(i, v); } };
+      for (let q = 0; q < 3; q++) run(n, (i, v) => { P[i * 3 + q] = v * m.s + m.lo[q]; }); for (let q = 0; q < 3; q++) run(n, (i, v) => { N[i * 4 + q] = v * 2; }); for (let q = 0; q < 3; q++) run(n, (i, v) => { A[i * 4 + q] = v * 4; }); run(m.t * 3, (i, v) => { I[i] = v; });
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true)); g.setAttribute('aRock', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(A, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); G.karst[k] = g; } };
 
   G.buildWorld = (scene, lowPower, renderer) => {
     const sizeK = lowPower ? .55 : 1;
@@ -69,9 +77,9 @@
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=vec4(p.xy,p.w*.99999,p.w);}',
       fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
-      // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them
-      vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=vec3(0.);
-        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;m+=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,3.).rgb;}m*=.1;vec3 e=abs(c-m);c=mix(m,c,smoothstep(.008,.030,max(e.r,max(e.g,e.b))));c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
+      // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them. Each sample counts by how near it is to the middle one, so a cloud close by leaves no outline
+      vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=c*.5;float w=.5;
+        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,3.).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
       void main(){vec3 d=normalize(vD);vec3 c=skyFine(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
         if(uStars>0.&&d.y>0.)for(int i=0;i<2;i++){float k=i<1?95.:210.;vec2 g=vec2(atan(d.z,d.x)*k*.9,asin(d.y)*k),id=floor(g);float r=h21(id+float(i)*17.);vec2 j=vec2(h21(id+3.),h21(id+9.))*.6+.2;float st=step(.955,r)*smoothstep(i<1?.13:.2,.0,length((fract(g)-j)*vec2(max(cos(asin(d.y)),.2),1.)));c+=st*.30*(.35+1.5*pow(h21(id+5.),4.))*(.8+.2*sin(uTime*3.+r*900.))*smoothstep(.03,.35,d.y)*smoothstep(.075,.03,lum)*mix(vec3(1.,.9,.78),vec3(.8,.9,1.),h21(id+7.));}
         float disc=smoothstep(uDisc-.00004,uDisc+.00004,s)*step(uDisc,.99999);
@@ -91,14 +99,25 @@
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ev = new THREE.Euler(), col = new THREE.Color(), k = new THREE.Color();
 
     // ---------- limestone towers on the skyline, in clusters, with trees rooted on their ledges ----------
-    const karstMat = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true }), function karstHook(s) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVeg;varying vec3 vK;varying float vVeg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=(instanceMatrix*vec4(position,1.)).xyz;vVeg=aVeg;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK;varying float vVeg;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
-      {float a=vK.x*.72+vK.z*.69,b=vK.x*.69-vK.z*.72;float st=vn(vec2(a*.33,vK.y*.035))*.6+vn(vec2(b*.33,vK.y*.035))*.4,fi=vn(vec2(a*1.1,vK.y*.16)+b*.2),lf=vn(vK.xz*.5+vK.y*.37)*.6+vn(vK.zy*.9+vK.x*.5)*.4;diffuseColor.rgb*=mix((.34+.86*st*st)*(.62+.6*fi)*vec3(.97,.94,.87),vec3(.35+1.25*lf),smoothstep(.35,.65,vVeg));}`); });
+    // the rock is one picture of cliff laid on from the two sides, large and again smaller (tools/land/rock.py). Its blue channel says where a plant could hold on, so the green breaks up along ledges and cracks
+    const karstMat = G.mat(new THREE.MeshLambertMaterial({}), function karstHook(s) { s.uniforms.uRC = { value: G.tex.gr_rock_c }; s.uniforms.uRN = { value: G.tex.gr_rock_n };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRock;varying vec3 vK,vKn,vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=(instanceMatrix*vec4(position,1.)).xyz;vRock=aRock;{mat3 im=mat3(instanceMatrix);vKn=im*(normal/vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])));}');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK,vKn,vRock;uniform sampler2D uRC,uRN;vec3 kN;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+      {kN=normalize(vKn);vec2 w=pow(abs(kN.xz)+.001,vec2(5.));w/=w.x+w.y;vec2 a=vec2(vK.z,vK.y)/150.,b=vec2(vK.x+61.,vK.y+23.)/150.;
+      vec3 c=texture2D(uRC,a).rgb*w.x+texture2D(uRC,b).rgb*w.y,nA=texture2D(uRN,a).xyz,nB=texture2D(uRN,b).xyz;float hold=nA.z*w.x+nB.z*w.y;vec2 t1=(nA.xy*2.-1.)*w.x,t2=(nB.xy*2.-1.)*w.y;
+      ${lowPower ? '' : `vec2 a2=a*3.7+.31,b2=b*3.7+.57;vec3 d=texture2D(uRC,a2).rgb*w.x+texture2D(uRC,b2).rgb*w.y,mA=texture2D(uRN,a2).xyz,mB=texture2D(uRN,b2).xyz;c*=mix(vec3(1.),d*2.9,.55);hold=hold*.75+(mA.z*w.x+mB.z*w.y)*.45;t1+=(mA.xy*2.-1.)*w.x*.6;t2+=(mB.xy*2.-1.)*w.y*.6;`}
+      c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.72);vec3 rock=c*1.5*mix(vec3(.55,.57,.58),vec3(1.12,1.07,.97),vRock.z);
+      float lf=vn(vK.xz*.42+vK.y*.31)*.6+vn(vK.zy*.95+vK.x*.5)*.4,gr=smoothstep(.44,.60,vRock.y*.80+hold*.62+(lf-.5)*.30);
+      vec3 leaf=mix(vec3(.030,.044,.013),vec3(.088,.108,.034),lf)*(.5+lf);diffuseColor.rgb=mix(rock,leaf,gr)*(.26+1.0*vRock.x);
+      kN=normalize(kN+(vec3(t2.x,t1.y+t2.y,t1.x))*1.5*(1.-gr*.7)+(vec3(vn(vK.zy*.8),0.,vn(vK.xy*.8+9.))-vec3(.5,0.,.5))*gr*1.1);}`).replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(kN,0.)).xyz);'); });
     const kd = { k5: [], k12: [], k23: [] }, ledge = [], kk = Object.keys(kd);
-    [[.42, 690, 4, 200], [1.32, 800, 5, 250], [2.35, 640, 3, 170], [3.25, 820, 5, 240], [-2.42, 900, 4, 230], [-.62, 760, 4, 235], [-1.52, 1180, 3, 150]].forEach(([a, r, n, h], c) => { for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * rr(.075, .115), q2 = r * rr(.88, 1.2), x = Math.cos(b) * q2, z = Math.sin(b) * q2, H = h * (i === (c % n) ? 1 : rr(.42, .82)), k = kk[(c + i) % 3], w = H * rr(.78, 1.12); mtx.compose(new THREE.Vector3(x, height(x, z) - H * .10, z), q.setFromEuler(ev.set(0, rr(0, 6.28), 0)), new THREE.Vector3(w, H, w * rr(.85, 1.15))); kd[k].push(mtx.clone()); kd[k][kd[k].length - 1].c = c; } });
-    for (const k of kk) { const g = G.karst[k], P = g.attributes.position, Nn = g.attributes.normal, V = g.attributes.aVeg, v = new THREE.Vector3(), nm = new THREE.Vector3(); kd[k].forEach(M => { const e = M.elements, H = e[5]; for (let t = 0, made = 0; t < 2600 && made < (lowPower ? 150 : 520); t++) { const id = R() * P.count | 0; if (V.getX(id) < .55 || Nn.getY(id) < .28) continue; v.fromBufferAttribute(P, id).applyMatrix4(M); const s = rr(.55, 1.15); ledge.push([v.x + rr(-3, 3), v.y - 1.2 * s, v.z + rr(-3, 3), s]); made++; } });
-      // one mesh for each cluster, so the ones behind you are not drawn
-      for (const c of new Set(kd[k].map(M => M.c))) { const L = kd[k].filter(M => M.c === c), m = new THREE.InstancedMesh(g, karstMat, L.length); L.forEach((M, i) => m.setMatrixAt(i, M)); m.computeBoundingSphere(); m.layers.enable(2); scene.add(m); } }
+    [[.42, 690, 4, 200], [1.32, 800, 5, 250], [2.35, 640, 3, 170], [3.25, 820, 5, 240], [-2.42, 900, 4, 230], [-.62, 760, 4, 235], [-1.52, 1180, 3, 150]].forEach(([a, r, n, h], c) => { for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * rr(.075, .115), q2 = r * rr(.88, 1.2), x = Math.cos(b) * q2, z = Math.sin(b) * q2, H = h * (i === (c % n) ? 1 : rr(.42, .82)), k = kk[(c + i) % 3], w = H * rr(.78, 1.12), turn = rr(0, 6.28); mtx.compose(new THREE.Vector3(x, height(x, z) - H * .10, z), q.setFromEuler(ev.set(0, turn, 0)), new THREE.Vector3(w, H, w * rr(.85, 1.15))); const M = mtx.clone(); M.c = c; M.r = turn; kd[k].push(M); } });
+    // trees stand on real ledges and are set back a little from the edge, never out in the air. They have their own dice, so carving the rock afresh moves nothing else
+    const RL = G.seeded(690), rl = (a, b) => a + RL() * (b - a);
+    for (const k of kk) { const g = G.karst[lowPower ? k + '_low' : k], P = g.attributes.position, Nn = g.attributes.normal, V = g.attributes.aRock, v = new THREE.Vector3(); kd[k].forEach(M => { for (let t = 0, made = 0; t < 2600 && made < (lowPower ? 150 : 520); t++) { const id = RL() * P.count | 0, ny = Nn.getY(id); if (V.getY(id) < .55 || ny < .42) continue; v.fromBufferAttribute(P, id).applyMatrix4(M); const s = rl(.55, 1.15), nx = Nn.getX(id), nz = Nn.getZ(id), l = rl(.4, 2) / Math.max(.2, Math.hypot(nx, nz)), c = Math.cos(M.r), q = Math.sin(M.r); ledge.push([v.x - (nx * c + nz * q) * l, v.y - (1.2 + (1 - ny) * 3) * s, v.z - (nz * c - nx * q) * l, s]); made++; } });
+      // one mesh for each cluster, so the ones behind you are not drawn. The river's mirror gets the light one
+      for (const c of new Set(kd[k].map(M => M.c))) for (const [q, lay] of lowPower ? [[k + '_low', 0]] : [[k, 0], [k + '_low', 2]]) { const L = kd[k].filter(M => M.c === c), m = new THREE.InstancedMesh(G.karst[q], karstMat, L.length); L.forEach((M, i) => m.setMatrixAt(i, M)); m.computeBoundingSphere(); m.layers.set(lay); scene.add(m); } }
+    R = G.seeded(-1177415525); // straw stacks and all that follows lie where they always have
 
     // ---------- camps and the bridge ----------
     const B = new G.Builder(), bam = '#8d7748', wood = '#6e5236';
@@ -120,7 +139,7 @@
     // ---------- moods ----------
     let pm = null; const envS = new THREE.Scene(); envS.add(new THREE.Mesh(sky.geometry, skyMat));
     G.setMood = (name, renderer) => { const m = G.moods[name]; G.mood = m; G.moodName = name; const v = U.uSun.value.set(...m.sun).normalize(), L = Math.max(...m.sunL), hv = new THREE.Vector3(...m.skyK).multiplyScalar(.55);
-      U.uSky.value = G.tex['sky_' + m.sky]; for (const k in G.tex) if (k.startsWith('sky_') && k !== 'sky_' + m.sky) G.tex[k].dispose(); U.uSkyK.value.set(...m.skyK); U.uSunCol.value.setRGB(...m.sunL.map(c => c / L)).multiplyScalar(m.stars ? .5 : 1); U.uGlow.value = m.glow; U.uDisc.value = m.disc ? Math.cos(m.disc * Math.PI / 180) : 2; U.uStars.value = m.stars; U.uFogCol.value.setRGB(hv.x, hv.y, hv.z); U.uFogSun.value.copy(U.uFogCol.value); U.uFogDen.value = m.den; U.uAmb.value = m.amb; U.uWater.value.set(m.water); U.uRain.value = m.rain; U.uMist.value = m.mist; U.uCSh.value = m.csh;
+      U.uSky.value = G.tex['sky_' + m.sky]; for (const k in G.tex) if (k.startsWith('sky_') && k !== 'sky_' + m.sky) G.tex[k].dispose(); U.uSkyK.value.set(...m.skyK); U.uSunCol.value.setRGB(...m.sunL.map(c => c / L)).multiplyScalar(m.stars ? .5 : 1); U.uGlow.value = m.glow; U.uDisc.value = m.disc ? Math.cos(m.disc * Math.PI / 180) : 2; U.uStars.value = m.stars; U.uFogCol.value.setRGB(hv.x, hv.y, hv.z); U.uFogSun.value.copy(U.uFogCol.value); U.uFogDen.value = m.den; U.uAmb.value = m.amb; U.uWater.value.set(m.water); U.uRain.value = m.rain; U.uMist.value = m.mist; U.uGloom.value = m.gloom || 0; U.uCSh.value = m.csh;
       U.uSunL.value.setRGB(...m.sunL); U.uHemS.value.setRGB(...m.hemS); U.uHemG.value.setRGB(...m.hemG); U.uAmbL.value.setRGB(...m.hemS).lerp(U.uHemG.value, .25); rain.visible = !!m.rain; for (const b of G.bladeMats) b.color.setScalar(m.stars ? .10 : m.rain ? .6 : 1);
       sun.color.setRGB(...m.sunL.map(c => c / L)); sun.intensity = L * Math.PI; hemi.color.setRGB(...m.hemS); hemi.groundColor.setRGB(...m.hemG); hemi.intensity = Math.PI; G.lightDir = v.clone(); if (v.y < .2) { G.lightDir.y = .2; G.lightDir.normalize(); } G.bakeFar(renderer);
       if (!pm) pm = new THREE.PMREMGenerator(renderer); if (G.envRT) G.envRT.dispose(); G.envRT = pm.fromScene(envS, .02, .1, 50); scene.environment = G.envRT.texture; };
