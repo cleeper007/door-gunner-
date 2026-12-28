@@ -65,8 +65,9 @@
     scene.fog = new THREE.FogExp2(0, .002);
 
     // ---------- sky ----------
+    // the sky is drawn last, just in front of the farthest depth there is. At exactly the farthest, a graphics card that rounds up leaves it black
     const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
+      side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=vec4(p.xy,p.w*.99999,p.w);}',
       fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
       // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them
       vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=vec3(0.);

@@ -39,7 +39,7 @@ Run the studio with no arguments for the full list of words. Add a line to `tool
 ## House rules
 
 - The gun is timed by the clock, not by frames: `fire(late)` in `js/game.js` and `gun()` in `js/audio.js`. Run `perf.js gun` after touching either, or the frame loop.
-- Something big and near should be drawn early, so what is behind it costs nothing. Use `G.ORDER` or `G.drawFirst` in `js/util.js`.
+- Something big and near should be drawn early, so what is behind it costs nothing. Use `G.ORDER` or `G.drawFirst` in `js/util.js`. The sky comes last, so keep it a hair nearer than the farthest depth, or real graphics cards may leave it black.
 - When a file in `tex/` or `models/` changes, run `node tools/check.js --fix`, or the loading bar will be wrong.
 - Every material goes through `G.mat(material, hook)`, which adds the shared light and haze. Colours are linear and brighter than 1 until the last pass.
 - Phones matter: keep the `touch` and low power paths working.
