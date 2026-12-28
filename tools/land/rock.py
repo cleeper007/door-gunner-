@@ -56,7 +56,7 @@ c = mix(c, cream, scar * .62); c = mix(c, mix(ochre, iron, smooth(.45, .75, nois
 c *= (np.clip(ao, 0, 1.1) ** 1.25 * (1 - .45 * cave))[..., None]; c *= .90
 
 if __name__ == '__main__':
-    out = sys.argv[1]; C = srgb(half(c)); K = packn(half(nx) * .85, half(ny) * .85, half(np.clip(hold, 0, 1)))
-    for a, k, q in ((C, 'c', 80), (K, 'n', 82)): f = f'{out}/gr_rock_{k}.webp'; Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f, quality=q, method=6); print(f, os.path.getsize(f), 'mean', a.mean((0, 1)).round(3))
+    out = sys.argv[1]; C = srgb(half(c)); K = packn(blur(half(nx), .7) * .9, blur(half(ny), .7) * .9, blur(half(np.clip(hold, 0, 1)), .7)) # finer than this is never seen and costs a lot to send
+    for a, k, q in ((C, 'c', 80), (K, 'n', 74)): f = f'{out}/gr_rock_{k}.webp'; Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f, quality=q, method=6); print(f, os.path.getsize(f), 'mean', a.mean((0, 1)).round(3))
     if '--look' in sys.argv: # lit from the upper left, twice over so a seam would show
         l = np.array([-.55, .5, .67]); n = np.dstack([half(nx), half(ny), np.ones((N // 2, N // 2))]); n /= np.linalg.norm(n, axis=2, keepdims=True); s = srgb(half(c) * (np.clip(n @ l, 0, 1) * 2.3 + .35)[..., None]); Image.fromarray((np.hstack([np.tile(s, (1, 2, 1))[:, :N * 3 // 4], np.dstack([half(np.clip(hold, 0, 1))] * 3)]) * 255).astype(np.uint8)).save(sys.argv[sys.argv.index('--look') + 1])

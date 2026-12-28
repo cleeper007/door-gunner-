@@ -52,8 +52,8 @@ def mud():
     return H, tx, ao, c, .85
 def dirt():
     T = 6.5; M = N / T; r = rng(302); tx = 1 / M; big = noise(N, 3, 3, 101, 6, .5); clod = noise(N, 80, 80, 121, 5, .64); lump = noise(N, 26, 26, 122, 4, .55); y, x = np.mgrid[:N, :N]
-    hard = .30 + .70 * smooth(.15, .80, big); I, e, gap = crust(22, 111, 26, .055); gap *= smooth(.45, .75, noise(N, 5, 5, 112)) * hard # trodden hard in places and only cracked there, crumbs in the rest
-    H = (big - .5) * .07 + (lump - .5) * .030 * (1.2 - hard) + (clod - .5) * .020 * (1.25 - hard) - gap * .013
+    hard = .52 + .48 * smooth(.15, .75, big); I, e, gap = crust(22, 111, 26, .055); gap *= smooth(.45, .75, noise(N, 5, 5, 112)) * hard # trodden hard in places and only cracked there, crumbs in the rest
+    H = (big - .5) * .07 + (lump - .5) * .030 * (1.2 - hard) + (clod - .5) * .013 * (1.25 - hard) + (noise(N, 9, 9, 123, 5, .6) - .5) * .022 - gap * .010
     # a cart has been this way: two wheel ruts wandering across, with grit thrown up along the edge
     rut = np.zeros((N, N)); wob = (warp(noise(N, 2, 2, 131, 2), 0, np.zeros((N, N))) - .5) * .9 * M
     for o in (1.6, 2.95): d = (y + wob - o * M + N / 2) % N - N / 2; d = d / M; rut += -smooth(.085, .045, abs(d)) + .55 * np.exp(-((abs(d) - .125) / .035) ** 2)
@@ -63,15 +63,15 @@ def dirt():
     sc, sa = bits(r, 1700, M, .04, .20, .005, [(172, 146, 92), (128, 100, 62), (86, 66, 44), (110, 104, 58)], .10 + .9 * smooth(.45, .8, noise(N, 5, 5, 143))); H += sa * .007
     ao = hollow(H, tx, (.015, .04, .10)); tone = noise(N, 9, 9, 151, 6, .62)
     c = mix(lin([.45, .315, .215]), lin([.575, .425, .305]), smooth(.2, .85, tone * .6 + hard * .4)); c = mix(c, lin([.665, .525, .395]), smooth(.62, .95, noise(N, 16, 16, 152) * .5 + hard * .5) * .55); c = mix(c, lin([.36, .245, .17]), smooth(.45, .95, noise(N, 7, 7, 153)) * .32)
-    c *= (1 + (clod - .5) * .46)[..., None]; c = mix(c, lin([.50, .43, .37]) * (1 + t1 * .4)[..., None], m1 * .85); c = mix(c, lin([.55, .42, .32]) * (1 + t2 * .45)[..., None], m2 * .6); c = mix(c, sc, sa * .85)
+    c *= (1 + (clod - .5) * .24)[..., None]; c = mix(c, lin([.50, .43, .37]) * (1 + t1 * .4)[..., None], m1 * .85); c = mix(c, lin([.55, .42, .32]) * (1 + t2 * .45)[..., None], m2 * .6); c = mix(c, sc, sa * .85)
     return H, tx, ao, c, .85
 
 if __name__ == '__main__':
     out, show = sys.argv[1], []
     for k, f in (('mud', mud), ('dirt', dirt)):
-        H, tx, ao, c, tilt = f(); nx, ny = slope(H, tx); c = c * (np.clip(ao, 0, 1.1) ** .85)[..., None]
+        H, tx, ao, c, tilt = f(); nx, ny = slope(H, tx); c = c * (np.clip(ao, 0, 1.1) ** .45)[..., None] # the game shades the hollows again, so only half of it goes in here
         for _ in range(4): c *= lin(np.array(WANT[k]) / 255) / lin(srgb(c).mean((0, 1))) # hold the average
-        C = half(srgb(c)); K = packn(half(nx) * tilt, half(ny) * tilt, half(smooth(.25, 1.1, ao)))
+        C = half(srgb(c)); K = packn(half(nx) * tilt, half(ny) * tilt, half(smooth(.05, 1.15, ao)))
         for a, t, q in ((C, 'c', 82), (K, 'n', 84)): p = f'{out}/gr_{k}_{t}.webp'; Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(p, quality=q, method=6); print(p, os.path.getsize(p), (a.mean((0, 1)) * 255).round(1), 'spread', (a.std((0, 1)) * 255).round(1))
         n = np.dstack([half(nx), half(ny), np.ones((N // 2, N // 2))]); n /= np.linalg.norm(n, axis=2, keepdims=True); show.append(srgb(lin(C) * (np.clip(n @ np.array([-.6, .45, .66]), 0, 1) * 1.5 + .3)[..., None]))
     if '--look' in sys.argv: s = np.hstack(show); Image.fromarray((np.vstack([s, s]) * 255).astype(np.uint8)).save(sys.argv[sys.argv.index('--look') + 1])

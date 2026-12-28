@@ -4,7 +4,7 @@ The limestone towers, their rock, and the two earth layers of the ground.
 
 | Script | Makes | Time |
 | --- | --- | --- |
-| `karst.py` | `models/karst.bin`: three towers carved in 3D, each once in full and once light for phones and the river's mirror | about 5 minutes |
+| `karst.py` | `models/karst.bin`: three towers carved in 3D, each once in full and once light for phones and the river's mirror | 2 to 5 minutes |
 | `rock.py` | `tex/gr_rock_c.webp`, `tex/gr_rock_n.webp`: 150 m of limestone cliff that wraps round | 1 minute |
 | `earth.py` | `tex/gr_mud_*.webp`, `tex/gr_dirt_*.webp`: mud and trodden red earth, 7 m and 6.5 m | 1 minute |
 | `tile.py` | nothing. The noise and light the other two share | |

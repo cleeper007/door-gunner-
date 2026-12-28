@@ -10,7 +10,7 @@ karst.bin: a length, a JSON list of parts, then for each part its corners and tr
 import sys, json, struct, numpy as np
 from scipy import ndimage as nd
 from skimage import measure
-DRAFT = '--draft' in sys.argv; VOX = .0065 if DRAFT else .0048; FULL, LIGHT = 17000, 5200
+DRAFT = '--draft' in sys.argv; VOX = .009 if DRAFT else .0065; FULL, LIGHT = 17000, 5200  # VOX finer than .0065 gains nothing once thinned, and thins less evenly
 LO = np.array([-.56, -.085, -.56]); HI = np.array([.56, 1.06, .56])
 def smooth(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
