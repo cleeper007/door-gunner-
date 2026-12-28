@@ -1,5 +1,5 @@
 # Everything in the camps, taken from Army film of the hamlets round Tuy Hoa, Quang Ngai, Ben Cat and Cu Chi (see README.md). Read by pack.py
-from kit import *
+import kit; from kit import *
 CH = A((.16, .145, .135)); EARTHT = A((1.05, .98, .92))
 def plinth(w, d, h=.26, lump=.03, x=0, z=0):      # beaten earth floor, its edges worn round
     pts = []; n = 28
@@ -14,7 +14,7 @@ def shutter(x, y, z, w, h, ang=.95):      # a mat window propped open on a stick
 def jar(p, h=.6, tint=(.62, .36, .22), s=9, lid=False): r = h * .40; lathe([(r * .55, 0), (r * .86, h * .22), (r, h * .5), (r * .88, h * .76), (r * .55, h * .92), (r * .64, h), (r * .50, h * .97), (r * .45, h * .7)], p, s, PLAIN, A(tint) * rr(.8, 1.15), wob=.01); lid and lathe([(r * .75, h), (r * .5, h * 1.06), (0, h * 1.1)], p, s, WOOD, (.9, .85, .75))
 def flatbasket(p, r=.62, fill=None, M=None, tint=(1.05, .98, .84)):
     lathe([(r * .94, 0), (r, .07), (r * .955, .072), (r * .90, .018), (0, .014)], p, 14, MAT, tint, M=M, tile=.5)
-    if fill is not None: lathe([(r * .84, .02), (r * .6, .05), (0, .062)], p, 12, EARTH, fill, M=M, wob=.02, tile=.35)
+    if fill is not None: lathe([(r * .84, .02), (r * .6, .05), (0, .062)], p, 12, PLAIN, fill, M=M, wob=.02, tile=.35)
 def sackpile(p, n=(3, 2, 1), yaw=0, tint=(1.02, .97, .88)):
     M = rot(0, yaw)
     for j, m in enumerate(n):
@@ -70,7 +70,7 @@ def hearthset(p, big=False):
 def granary():
     W, D, F = 3.1, 2.5, 1.35
     for x in (-1, 0, 1):
-        for z in (-1, 1): pole((x * W / 2, -.1, z * D / 2), (x * W / 2, F, z * D / 2), .085, WOOD, A((.9, .84, .76)) * rr(.8, 1.1), sides=7); lathe([(.26, F - .22), (.06, F - .10)], (x * W / 2, 0, z * D / 2), 9, PLAIN, (.55, .53, .48))
+        for z in (-1, 1): pole((x * W / 2, -.1, z * D / 2), (x * W / 2, F, z * D / 2), .085, WOOD, A((.9, .84, .76)) * rr(.8, 1.1), sides=7); lathe([(.26, F - .22), (.06, F - .10)], (x * W / 2, 0, z * D / 2), 9, PLAIN, (.27, .20, .145))
     for z in (-1, 1): pole((-W / 2 - .35, F + .03, z * D / 2), (W / 2 + .3, F + .03, z * D / 2), .06)
     for i in range(6): x = -W / 2 + i * W / 5; pole((x, F + .10, -D / 2 - .30 - rr(0, .15)), (x, F + .10, D / 2 + .62 + rr(0, .2)), .04, sides=5)
     box((0, F + .16, .15), (W / 2 + .08, .02, D / 2 + .40), MAT, (.8, .74, .62), tile=.8); f = F + .18; H = 1.45; yr = f + 2.9; k = (.98, .90, .76); wall((W / 2, D / 2), (-W / 2, D / 2), f, f + H, MAT, [(1.15, 1.95, f + .1, f + 1.15)], k); wall((-W / 2, -D / 2), (W / 2, -D / 2), f, f + H, MAT, (), k); g = lambda s: f + H + 1.32 * (1 - abs(s / D * 2 - 1)); wall((-W / 2, D / 2), (-W / 2, -D / 2), f, f + H, MAT, (), k, top=g, step=.42); wall((W / 2, -D / 2), (W / 2, D / 2), f, f + H, MAT, (), k, top=g, step=.42)
@@ -102,18 +102,22 @@ def hammock(a, b, tint=(.42, .50, .30)):
         for j in range(5): u = j / 2 - 1; V.append(c + s * u * q * .8 + (0, .22 * u * u * (4 * t * (1 - t)), 0))
     F = gridF(5, n); add(V, F, [(j / 4 * .8, i / (n - 1) * 2.5) for i in range(n) for j in range(5)], CLOTH, tint)
 
-@model('ruin')      # what is left after a strike: posts, one corner of mud wall, a roof on the ground
+@model('ruin')      # what is left after a strike: posts, two walls melting back into the ground, the roof come down in pieces
 def ruin():
     W, D = 6.8, 4.2; n = 13; V = []
     for j in range(n):
         for i in range(n): x, z = (i / (n - 1) - .5) * (W + 2), (j / (n - 1) - .5) * (D + 2); e = min(1, 2.2 * min(1 - abs(x) / (W / 2 + 1), 1 - abs(z) / (D / 2 + 1))); V.append((x + rr(-.15, .15) * e, -.12 + e * (.20 + .10 * float(noise3(A((x, 0, z)), .9))), z + rr(-.15, .15) * e))
-    V = A(V); add(V, gridF(n, n, True), V[:, [0, 2]] / 1.4, EARTH, [CH * 1.6 * (1 - k) + A((.42, .40, .38)) * k for k in (.5 + .5 * noise3(V, 1.3))[:, None]], stay=True); mt = A((.55, .47, .40)); jag = lambda s0, h, w: (lambda s: max(.35, h * (1 - s / w) + .35 * float(noise3(A((s * 2.2, s0, 0))))))
-    wall((-W / 2, D / 2), (-W / 2, -D / 2), 0, 1.6, MUD, (), mt, .13, .4, .03, 1.7, jag(3, 1.5, D * 1.3)); wall((-W / 2, -D / 2), (W / 2, -D / 2), 0, 1.6, MUD, [(2.6, 3.4, .75, 2)], mt * .85, .13, .4, .03, 1.7, lambda s: max(.3, 1.75 - .13 * s + .4 * float(noise3(A((s * 1.9, 9, 0))))))
+    V = A(V); add(V, gridF(n, n, True), V[:, [0, 2]] / 1.4, EARTH, [CH * 1.6 * (1 - k) + A((.42, .40, .38)) * k for k in (.5 + .5 * noise3(V, 1.3))[:, None]], stay=True); mt = A((.55, .47, .40)); top = lambda s0, h, w: (lambda s: max(.28, h * (1 - (s / w) ** 1.6) + .34 * float(noise3(A((s * .85, s0, 0))))))
+    wall((-W / 2, D / 2), (-W / 2, -D / 2), 0, 1.6, MUD, (), mt, .24, .30, .05, 1.7, top(3, 1.55, D * 1.05)); wall((-W / 2, -D / 2), (W / 2, -D / 2), 0, 1.6, MUD, [(2.6, 3.4, .75, 2)], mt * .85, .24, .30, .05, 1.7, top(9, 1.7, W * 1.02)); wall((W / 2, -D / 2), (W / 2, D / 2), 0, 1.0, MUD, (), mt * .7, .26, .30, .06, 1.7, top(15, .62, D))
+    for x, z, r in ((-3.1, 1.4, .8), (-3.0, -.3, .6), (-1.2, -1.75, .9), (1.4, -1.8, .8), (3.0, -.9, .7), (2.9, 1.3, .6), (-3.8, .6, .6), (.2, -2.6, .7)): lathe([(r, -.06), (r * .72, .13), (r * .36, .25), (0, .29)], (x, .04, z), 9, EARTH, A((.62, .52, .44)) * rr(.7, 1.1), wob=.12, stay=True)      # what has washed off them
+    for _ in range(16): box((rr(-3.6, 3.4), .12, rr(-2.6, 2.2)), (rr(.10, .22), rr(.06, .11), rr(.08, .16)), MUD, mt * rr(.6, 1.1), rot(rr(-.4, .4), rr(0, 3), rr(-.4, .4)), 1.7)
     for x in np.linspace(-W / 2, W / 2, 5):
         for z in (-D / 2, 0, D / 2):
-            if R.random() < .85: h = rr(.7, 2.9); pole((x, -.1, z), (x + rr(-.25, .25), h, z + rr(-.25, .25)), .065, WOOD, CH * rr(.8, 1.7), sides=6, seg=2, taper=.6)
-    for _ in range(12): x, z, a = rr(-3, 3.2), rr(-2, 2), rr(0, 6.28); L = rr(1.2, 3.2); y = rr(.1, .3); pole((x, y, z), (x + math.cos(a) * L, y + rr(-.05, .9), z + math.sin(a) * L), rr(.03, .06), WOOD, CH * rr(.8, 2), sides=5)
-    slope((.2, .10, 2.7), (3.9, .14, 2.3), (3.5, 1.15, -.3), (.6, .85, .1), .09, tone=.36, shag=1.7, sag=.16); slope((3.3, .1, -1.9), (.5, .1, -2.2), (.7, .70, -.5), (3.2, .95, -.6), .09, tone=.26, shag=1.7, sag=.16); jar((-2.6, .1, 1.4), .55, (.35, .25, .2)); jar((-2.0, .1, 1.7), .4, (.3, .22, .18))
+            if R.random() < .75: h = rr(.5, 2.7); pole((x, -.1, z), (x + rr(-.25, .25), h, z + rr(-.25, .25)), .065, WOOD, CH * rr(.8, 1.7), sides=6, seg=2, taper=.6)
+    for _ in range(16): x, z, a = rr(-3, 3.2), rr(-2, 2), rr(0, 6.28); L = rr(1.2, 3.2); y = rr(.1, .3); pole((x, y, z), (x + math.cos(a) * L, y + rr(-.05, .9), z + math.sin(a) * L), rr(.03, .06), WOOD, CH * rr(.8, 2), sides=5)
+    for (x, z, w, l, a, y, k) in ((1.9, 1.5, 2.2, 1.9, .25, .75, .22), (-.6, .7, 1.6, 1.5, -.5, .55, .15), (2.3, -.9, 1.9, 1.5, 2.7, .8, .13), (-1.9, -.7, 1.5, 1.7, 1.9, .5, .17)):      # the roof, in four burnt rags
+        c, s_ = math.cos(a), math.sin(a); P = lambda u, v, h: (x + u * c + v * s_, h, z - u * s_ + v * c); slope(P(-w / 2 - rr(0, .4), l / 2, .10), P(w / 2, l / 2 + rr(-.3, .3), .14), P(w / 2 - rr(.1, .5), -l / 2, y * rr(.7, 1)), P(-w / 2 + rr(.1, .5), -l / 2, y), .07, tone=k, shag=2.2, sag=.30, eave=.2)
+    jar((-2.6, .1, 1.4), .55, (.35, .25, .2)); jar((-2.0, .1, 1.7), .4, (.3, .22, .18))
 
 def tower_frame(b, t, F, top, tiers, r=.075):
     leg = lambda sx, sz, y: A((sx * (b + (t - b) * min(y / F, 1)), y, sz * (b + (t - b) * min(y / F, 1)))); C = [(-1, 1), (1, 1), (1, -1), (-1, -1)]
@@ -164,23 +168,33 @@ def lookout():
     a = slope((h + .62, F + 1.50, -h - .60), (-h - .62, F + 1.50, -h - .60), (-h - .62, F + 2.32, h + .55), (h + .62, F + 2.32, h + .55), .08, leaf=PALM, tone=.9, shag=1.6, sag=.10); netting([a], 11); [strip((x, F + 2.42, h + .50), (0, -1, .35), (1, 0, 0), (0, .3, 1), rr(.35, .5), .62, PALM, straw(.85), (0, .02, .04)) for x in np.linspace(-1.5, 1.5, 6)]
     bags([(-h + .15, h - .15), (h - .15, h - .15)], 3, F, .0); ladder((-.35, 0, -2.15), (-.35, F, -h - .16), .46, .7); shellgong((h - .2, F + 2.0, h + .2)); [frond(at(i, y), (rr(-1, 1), .4, rr(-1, 1)), 1.2, (.5, .75, .34), (0, 1, 0), .5, .4) for i, y in ((0, 2.3), (1, 3.3), (2, 2.7))]
 
-@model('bunker')      # logs under a yard of earth, a slit at knee height, weeds let grow over it
+@model('bunker')      # logs under a yard of earth, dug in so that little shows: one slit at knee height, log ends, cut branches
 def bunker():
-    n, m = 19, 17; X, Z = 3.0, 2.6; V = []
+    n, m = 23, 21; X, Z = 3.5, 3.1; V = []; rough = lambda x, z: .15 * float(noise3(A((x, 0, z)), 1.2)) + .07 * float(noise3(A((x, 7, z)), 3.1))
+    def Y(x, z, roof=False):
+        r = math.hypot(x / X, z / Z) * (1 + .16 * float(noise3(A((x / X * 1.4, 3, z / Z * 1.4)), 1.))); k = max(0, 1 - r ** 2.4); front = 1 / (1 + math.exp(-(1.10 - z - .10 * math.sin(x * 3)) * 9)); keep = 1 if roof else max(front, min(1, max(0, (abs(x) - .92) * 2.6))); return 1.02 * k ** .6 * keep + rough(x, z) * min(1, k * 3) * (1 if roof else keep) - .22 * (k <= 0) - .06
     for j in range(m):
-        for i in range(n): u, w = i / (n - 1) * 2 - 1, j / (m - 1) * 2 - 1; x, z = u * X, w * Z; r = math.hypot(u, w); k = max(0, 1 - r ** 2.6); front = 1 / (1 + math.exp(-(1.28 - z - .12 * math.sin(x * 3)) * 9)); keep = max(front, min(1, max(0, (abs(x) - 1.45) * 2.2))); y = (1.38 * k ** .55 * keep) + .10 * float(noise3(A((x, 0, z)), 1.4)) * min(1, k * 3) - .22 * (k <= 0) - .06; V.append((x, y, z))
-    V = A(V); g = (np.clip(noise3(V, .8) * 1.6 + .25, 0, 1) * np.clip(V[:, 1] * 1.6, 0, 1))[:, None]; add(V, gridF(n, m, True), V[:, [0, 2]] / 1.3 + V[:, 1:2] * .4, EARTH, A((.98, .95, .9)) * (1 - g) + A((.50, .78, .42)) * g, stay=True)
-    for i, y in enumerate((.16, .98, 1.14)): pole((-1.75 - rr(0, .3), y, 1.40 + .02 * i), (1.75 + rr(0, .3), y + .02, 1.40 + .02 * i), .095, WOOD, A((.85, .8, .7)) * rr(.8, 1.1), sides=7)
-    for i in range(8): pole((-1.55 + i * .44, 1.27 + rr(-.02, .02), 1.62 + rr(0, .22)), (-1.55 + i * .44, 1.30, .2), .085, WOOD, A((.9, .84, .74)) * rr(.75, 1.1), sides=6)
-    for x in (-1.6, -.55, .55, 1.6): pole((x, 0, 1.36), (x, 1.15, 1.36), .085, WOOD, (.75, .7, .62), sides=6)
-    add([(-1.7, -.05, 1.24), (1.7, -.05, 1.24), (1.7, 1.2, 1.24), (-1.7, 1.2, 1.24)], [(0, 1, 2), (0, 2, 3)], [(0, 0), (2, 0), (2, 1), (0, 1)], EARTH, (.05, .045, .04)); bags([(-1.9, 1.72), (-.7, 1.60), (.7, 1.60), (1.9, 1.72)], 2, 0)
-    for _ in range(13): a = rr(0, 6.28); x, z = rr(-1.9, 1.9), rr(-1.3, 1.1); frond((x, 1.42 - .12 * x * x * .5, z), (math.cos(a), 0, math.sin(a)), rr(1.1, 1.7), (.50, .78, .34), (0, 1, 0), .55, .22)
-@model('parapet')      # spoil thrown up in front of a trench, bags along the lip
+        for i in range(n): x, z = (i / (n - 1) * 2 - 1) * X, (j / (m - 1) * 2 - 1) * Z; V.append((x, Y(x, z), z))
+    weed = lambda V: np.clip(noise3(V, .8) * 1.6 + .75, 0, 1)[:, None]; shade = lambda V: A((.98, .95, .9)) * (1 - weed(V)) + A((.50, .78, .42)) * weed(V)
+    V = A(V); add(V, gridF(n, m, True), V[:, [0, 2]] / 1.3, EARTH, shade(V), stay=True); n, m = 13, 9; V = []      # the same earth carried on over the logs
+    for j in range(m):
+        for i in range(n): u, w = i / (n - 1) * 2 - 1, j / (m - 1); x, z = u * 1.75, .45 + w * 1.02 + .05 * math.sin(u * 7); V.append((x, max(.93 + .02 * (1 - w), Y(x, min(z, 1.15), True) + .05) * (1 if w < 1 else 1) - (.13 if w == 1 else 0), z))
+    V = A(V); add(V, gridF(n, m, True), V[:, [0, 2]] / 1.3, EARTH, shade(V), stay=True)
+    for i in range(8): pole((-1.35 + i * .385, .84 + rr(-.02, .02), 1.50 + rr(.06, .16)), (-1.35 + i * .385, .86, .2), .085, WOOD, A((.9, .84, .74)) * rr(.7, 1.05), sides=7)      # roof logs, a hand's breadth showing
+    pole((-1.5, .69, 1.36), (1.5, .70, 1.36), .085, WOOD, A((.8, .75, .66)), sides=7); [pole((x, -.1, 1.34), (x, .66, 1.34), .08, WOOD, (.7, .65, .58), sides=6) for x in (-.88, .88)]
+    add([(-1.25, -.05, 1.20), (1.25, -.05, 1.20), (1.25, .84, 1.20), (-1.25, .84, 1.20)], [(0, 1, 2), (0, 2, 3)], [(0, 0), (2, 0), (2, 1), (0, 1)], PLAIN, (.03, .027, .024), stay=True); bags([(-1.15, 1.55), (-.5, 1.50), (.5, 1.50), (1.15, 1.55)], 2, 0)
+    top = lambda x, z: max(Y(x, z, True), .93 if abs(x) < 1.7 and .4 < z < 1.4 else -1)
+    for _ in range(12):      # cut branches, lying as the ground lies under them
+        a, L = rr(0, 6.28), rr(1.0, 1.5); x, z = rr(-1.7, 1.7), rr(-1.5, .9); q = (x + math.cos(a) * L * .8, z + math.sin(a) * L * .8); q = q if q[1] < 1.35 else (q[0], 1.35); p0, p1 = A((x, top(x, z) + .05, z)), A((q[0], top(*q) + .03, q[1])); d = p1 - p0; s = norm(np.cross(d, (0, 1, 0))); frond(p0, d, L, (.50, .74, .34), np.cross(s, norm(d)), .46, .05)
+    for _ in range(26): a, q = rr(0, 6.28), rr(.35, .96); x, z = math.cos(a) * q * X * .9, math.sin(a) * q * Z * .9; (z < .9 or abs(x) > 1.6) and tuft((x, top(x, z) if z < .9 else Y(x, z), z), rr(.22, .42))
+@model('parapet')      # a length of trench with a bend in it, the spoil thrown up in front and trodden down behind
 def parapet():
-    n, m = 15, 8; V = []
-    for j in range(m):
-        for i in range(n): u, w = i / (n - 1) * 2 - 1, j / (m - 1) * 2 - 1; k = max(0, 1 - abs(u) ** 3) * max(0, 1 - w * w) ** .8; x, z = u * 2.5, w * .95 + .28 * u * u * -1; V.append((x, -.10 + .74 * k + .09 * float(noise3(A((x, 0, z)), 1.8)) * min(1, k * 3), z))
-    V = A(V); g = (np.clip(noise3(V + 9, .8) * 1.5, 0, .8) * np.clip(V[:, 1] * 2, 0, 1))[:, None]; add(V, gridF(n, m, True), V[:, [0, 2]] / 1.3, EARTH, A((1, .95, .9)) * (1 - g) + A((.55, .80, .42)) * g, stay=True); bags([(-1.7, -.35), (-.6, -.18), (.6, -.18), (1.7, -.35)], 2, .50, 0)
+    n, us = 25, [-1.35, -1.10, -.86, -.80, -.42, -.05, .02, .30, .62, .95, 1.30]; hs = [-.12, .10, .12, .02, .015, .02, .20, .50, .46, .20, -.14]; dark = [0, 0, .45, 1, 1, 1, .55, 0, 0, 0, 0]; V, T = [], []; bend = lambda x: .75 * abs(((x + 1.4) / 2.6) % 2 - 1)
+    for u, h, k in zip(us, hs, dark):
+        for i in range(n): x = (i / (n - 1) * 2 - 1) * 3.5; e = min(1, (3.5 - abs(x)) / .55 + .02); p = A((x, 0, u)); r = float(noise3(p, 1.5)); z = u + bend(x) + .10 * r * (k < .5); y = (h * (.80 + .45 * r) if h > .05 else h) * e - .10 * (e < .1); V.append((x, y, z)); g = max(0, min(1, float(noise3(p + 9, .8)) * 1.6 + .2)) * (h > .1) * (1 - k); T.append((A((1, .95, .9)) * (1 - g) + A((.52, .78, .42)) * g) * (1 - k * e) + A((.07, .058, .048)) * k * e)
+    V = A(V); add(V, gridF(n, len(us), True), V[:, [0, 2]] / 1.3, EARTH, A(T), stay=True)
+    for x in (-2.7, -2.1, -.4, .2, 2.2): bag((x + rr(-.1, .1), .40, .30 + bend(x)), rr(-.4, .4), tilt=rr(-.2, .2))
+    for _ in range(12): x = rr(-3.2, 3.2); tuft((x, .22 * (1 - abs(x) / 3.6), rr(.7, 1.0) + bend(x)), rr(.22, .42))
 @model('bagwall')
 def bagwall(): bags([(-1.9, .22), (-1.0, .02), (1.0, .02), (1.9, .22)], 5, 0, .015)
 
@@ -195,20 +209,26 @@ def fence():
     for i in range(17): x = -1.2 + (i + rr(.15, .85)) * 2.4 / 17; h = rr(.85, 1.30); pole((x, -.12, .02 * (-1) ** i), (x + rr(-.10, .10), h, .02 * (-1) ** i + rr(-.05, .05)), rr(.014, .022), sides=4, seg=1, fine=i % 3 == 2)
     for y in (.28, .60, .92): pole((-1.3, y + rr(-.05, .05), 0), (1.3, y + rr(-.05, .05), 0), .018, sides=4)
     for x in (-1.15,): pole((x, -.2, 0), (x, 1.45, 0), .038, sides=5)
-@model('gate')      # two poles, a beam and a hurdle left standing open
+@model('gate')      # the way into a hamlet: two posts and a beam with a scrap of thatch over it to keep the rain off
 def gate():
-    for s in (-1, 1): pole((s * 1.55, -.2, 0), (s * 1.55 + rr(-.04, .04), 3.0, 0), .075, sides=7); pole((s * 1.55, .02, -.9), (s * 1.55, 1.7, 0), .045)
-    pole((-2.05, 2.72, .06), (2.05, 2.78, .06), .06, seg=3); pole((-1.9, 2.42, -.05), (1.9, 2.40, -.05), .045, seg=3); [lash((s * 1.55, 2.72, 0), (0, 1, 0), .11, .16) for s in (-1, 1)]
-    M = rot(0, -1.15); o = A((1.5, 0, .05)); T = lambda *p: M @ A(p) + o
-    for y in (.25, .85, 1.45): pole(T(0, y, 0), T(-2.6, y - .05, 0), .032, sides=5)
-    for i in range(13): x = -.1 - i * .2; pole(T(x, .1, .03 * (-1) ** i), T(x + rr(-.05, .05), rr(1.55, 1.85), .03 * (-1) ** i), .022, sides=4, seg=1)
-    pole(T(-.05, .2, 0), T(-2.5, 1.5, 0), .03)
+    for s in (-1, 1): pole((s * 1.55, -.2, 0), (s * 1.55 + rr(-.04, .04), 2.55, 0), .075, WOOD, A((.88, .82, .72)), sides=7); [pole((s * 1.55, 2.0, 0), (s * 1.55, 2.42, z * .48), .03) for z in (-1, 1)]; [pole((s * 1.55, 2.44, z * .5), (0, 2.44, z * .5), .03, seg=2) for z in (-1, 1)]
+    pole((-1.65, 2.50, 0), (1.65, 2.54, 0), .06, seg=3); [lash((s * 1.55, 2.50, 0), (0, 1, 0), .10, .14) for s in (-1, 1)]
+    a = slope((-1.85, 2.36, .72), (1.85, 2.38, .72), (1.75, 2.98, 0), (-1.75, 2.96, 0), .08, shag=1.5, tone=.9, sag=.08, eave=.22); slope((1.85, 2.38, -.72), (-1.85, 2.36, -.72), (-1.75, 2.96, 0), (1.75, 2.98, 0), .08, shag=1.5, tone=.9, sag=.08, eave=.22); ridge((-1.80, 3.03, 0), (1.80, 3.05, 0), .08, .9, sticks=False)
+    M = rot(0, -1.25); o = A((1.5, 0, .05)); T = lambda *p: M @ A(p) + o
+    for y in (.25, 1.05): pole(T(0, y, 0), T(-2.4, y - .05, 0), .030, sides=5)
+    for i in range(12): x = -.1 - i * .2; pole(T(x, .1, .03 * (-1) ** i), T(x + rr(-.05, .05), rr(1.1, 1.4), .03 * (-1) ** i), .020, sides=4, seg=1)
+@model('hurdle')      # the way into a post: a pole on trestles with sharpened stakes through it, dragged aside
+def hurdle():
+    for s in (-1, 1): pole((s * 1.75, -.2, 0), (s * 1.75, 1.5, 0), .07, WOOD, A((.85, .8, .7)), sides=7)
+    M = rot(0, .55); T = lambda *p: M @ A(p) + A((.7, 0, .5)); pole(T(-1.6, .62, 0), T(1.6, .66, 0), .055, seg=3)
+    for i in range(15): x = -1.5 + i * .214; a = (-1) ** i * rr(.55, .85); d = A((rr(-.1, .1), math.cos(a), math.sin(a))); stake(T(*(A((x, .64, 0)) - d * .74)), T(*(A((x, .64, 0)) + d * rr(.65, .85))), .024, 4)
 
-@model('well')
+@model('well')      # a low laterite ring and a sweep: a long pole on a fork, weighted at the butt, that lifts the bucket
 def well():
-    lathe([(1.0, -.1), (.92, .08), (.74, .16), (.72, .66), (.68, .74), (.55, .74), (.52, .62), (.52, .05)], (0, 0, 0), 14, MUD, (.92, .86, .78), wob=.05, tile=1.2); lathe([(.53, .30), (0, .30)], (0, 0, 0), 12, PLAIN, (.03, .045, .05)); a = [(-.75, 0, -.4), (.75, 0, -.4)]
-    for s in (-1, 1): pole((s * .85, -.1, 0), (s * .80, 1.95, 0), .055)
-    pole((-1.05, 1.78, 0), (1.05, 1.82, 0), .045); pole((.05, 1.78, 0), (.05, .85, 0), .010, CLOTH, (.55, .47, .33), sides=4, seg=1); lathe([(.10, .58), (.14, .86), (.125, .85), (.09, .62)], (.05, 0, 0), 9, WOOD, (.9, .85, .75)); jar((1.25, 0, .5), .5); lathe([(.14, 0), (.19, .30), (.17, .29), (.12, .04)], (-1.2, 0, .55), 10, WOOD, (.95, .9, .8)); pole((-1.75, .05, .3), (-.2, .10, 1.25), .028)
+    lathe([(1.0, -.1), (.92, .05), (.74, .10), (.72, .52), (.68, .58), (.55, .58), (.52, .48), (.52, .05)], (0, 0, 0), 14, PLAIN, (.50, .385, .30), wob=.06, tile=.9); lathe([(.53, .20), (0, .20)], (0, 0, 0), 12, PLAIN, (.03, .045, .05))
+    pole((-1.9, -.2, -.9), (-1.9, 1.75, -.9), .065, WOOD, A((.85, .8, .7)), sides=7); [pole((-1.9, 1.6, -.9), (-1.9 + s * .10, 2.0, -.9 - s * .16), .04, WOOD, (.85, .8, .7), sides=5) for s in (-1, 1)]
+    a, b = A((-3.5, .95, -1.66)), A((.05, 2.95, .02)); pole(a, b, .06, seg=4, taper=.45, bend=.02); bag(a + (.1, -.10, .05), .4, (.20, .15, .17), (.45, .40, .36)); pole(b, (.05, .90, .02), .010, CLOTH, (.55, .47, .33), sides=4, seg=1); lathe([(.10, .62), (.14, .90), (.125, .89), (.09, .66)], (.05, 0, .02), 9, WOOD, (.9, .85, .75))
+    jar((1.25, 0, .5), .5); lathe([(.14, 0), (.19, .30), (.17, .29), (.12, .04)], (-.9, 0, 1.0), 10, WOOD, (.95, .9, .8))
 @model('hearth')      # the big outdoor fire
 def hearth():
     hearthset((0, 0, 0), True)
@@ -224,8 +244,8 @@ def wash():
 @model('rack')      # flat baskets of rice and chillies put out to dry
 def rack():
     for z in (-.55, .55): pole((-1.6, .55, z), (1.6, .57, z), .032); [pole((x, 0, z), (x, .62, z), .03, sides=5, seg=1) for x in (-1.4, 0, 1.4)]
-    for x, c in ((-1.0, (1.55, 1.75, 1.75)), (.05, (1.6, .62, .38)), (1.08, (1.5, 1.7, 1.6))): flatbasket((x, .60, 0), .50, A(c))
-    flatbasket((-.6, .02, 1.35), .66, A((1.6, 1.85, 1.9))); flatbasket((.85, .02, 1.45), .60, A((1.5, 1.7, 1.6))); flatbasket((2.05, .52, .2), .62, None, rot(0, .3, 1.25)); jar((-1.7, 0, 1.0), .42)
+    for x, c in ((-1.0, (.95, .85, .55)), (.05, (.65, .12, .06)), (1.08, (.88, .77, .48))): flatbasket((x, .60, 0), .50, A(c))
+    flatbasket((-.6, .02, 1.35), .66, A((.98, .88, .58))); flatbasket((.85, .02, 1.45), .60, A((.90, .80, .52))); flatbasket((2.05, .52, .2), .62, None, rot(0, .3, 1.25)); jar((-1.7, 0, 1.0), .42)
 @model('cart')      # ox cart, two big wheels, tipped on its shafts
 def cart():
     M = rot(0, 0, .16); T = lambda *p: M @ A(p, float) + A((0, .05, 0)); w = A((.95, .88, .78)); [box(T(-.1, .92, -.52 + i * .21), (1.15, .022, .10), WOOD, w * rr(.8, 1.1), M, .9) for i in range(6)]
@@ -233,18 +253,30 @@ def cart():
         pole(T(-1.35, .84, s * .50), T(3.1, .80, s * .42), .05, WOOD, w * .9); [pole(T(-1.1 + i * .5, .90, s * .60), T(-1.12 + i * .5, 1.5, s * .72), .022, sides=4, seg=1) for i in range(5)]; pole(T(-1.3, 1.45, s * .72), T(1.1, 1.45, s * .72), .025, sides=5); c = T(0, .80, s * .88) * (1, 0, 1) + (0, .78, 0); n = 18; P = [c + (math.cos(i / n * 6.2832) * .74, math.sin(i / n * 6.2832) * .74, 0) for i in range(n + 1)]
         V = [c + ((.80 if o else .68) * math.cos(i / n * 6.2832), (.80 if o else .68) * math.sin(i / n * 6.2832), zz * .04) for i in range(n + 1) for o, zz in ((1, 1), (0, 1), (0, -1), (1, -1), (1, 1))]; add(V, gridF(5, n + 1), [(k * .08, i / n * 4) for i in range(n + 1) for k in range(5)], WOOD, w * .85); lathe([(0, -.12), (.10, -.12), (.12, 0), (.10, .12), (0, .12)], c, 8, WOOD, w * .7, M=rot(math.pi / 2)); [pole(c, c + (math.cos(a) * .70, math.sin(a) * .70, 0), .026, WOOD, w * rr(.8, 1), sides=4, seg=1) for a in np.arange(10) * .6283]
     pole(T(0, .78, -1.0), T(0, .78, 1.0), .045, WOOD, w * .7); pole(T(3.0, .80, -.75), T(3.0, .80, .75), .05, WOOD, w); sackpile(T(-.35, .93, 0), (3, 2), 1.57)
-@model('haystack')      # straw built up round a pole
+@model('haystack')      # straw built up round a pole: narrow at the foot, leaning, one side pulled out for the buffalo
 def haystack():
-    pts = [(1.55, -.15), (1.72, .35), (1.78, .85), (1.62, 1.45), (1.30, 2.05), (.82, 2.65), (.34, 3.05), (.07, 3.2)]; lathe(pts, (0, 0, 0), 16, THATCH, (1.12, 1.06, .92), wob=.13, tile=1.05); pole((0, 2.6, 0), (.04, 3.95, .03), .045, sides=5); r = lambda y: float(np.interp(y, [p[1] for p in pts], [p[0] for p in pts]))
-    for y in (.75, 1.25, 1.8, 2.35, 2.85, 3.18):
-        n = max(5, int(r(y) * 6.28 / .75)); [(lambda a: strip(A((math.cos(a) * r(y), y, math.sin(a) * r(y))) * 1., (math.cos(a) * (r(y - .6) - r(y)), -.62, math.sin(a) * (r(y - .6) - r(y))), (-math.sin(a), 0, math.cos(a)), (math.cos(a), .35, math.sin(a)), .78, r(y) * 6.28 / n * 1.35, FRINGE, straw(1.12) * (1.05, 1, .9), (.0, .07, .11), fine=i % 2 == 1))((i + rr(-.2, .2)) / n * 6.283) for i in range(n)]
+    M = rot(.04, 0, .075); pts = [(1.22, -.15), (1.34, .25), (1.55, .75), (1.74, 1.30), (1.72, 1.80), (1.42, 2.30), (.95, 2.75), (.42, 3.10), (.08, 3.26)]; lathe(pts, (0, 0, 0), 18, THATCH, (.86, .80, .70), wob=.20, tile=1.05, M=M); q = kit.PARTS[-1]; V = q['V']; a = np.arctan2(V[:, 2], V[:, 0]); k = np.clip(1 - np.abs(a - 1.1) / .85, 0, 1) * np.clip((1.75 - V[:, 1]) / .7, 0, 1); V[:, [0, 2]] *= (1 - .30 * k ** .6)[:, None]; q['T'] *= (1 - .28 * k)[:, None]
+    pole(M @ A((0, 2.6, 0)), M @ A((.04, 3.85, .03)), .045, sides=5); r = lambda y: float(np.interp(y, [p[1] for p in pts], [p[0] for p in pts]))
+    for y, l, t in ((.62, .70, .80), (3.18, .85, .92)):
+        n = max(5, int(r(y - l * .8) * 6.28 / 1.0))
+        for i in range(n):
+            a = (i + rr(-.2, .2)) / n * 6.283
+            if y < 1 and abs(a - 1.1) < .8: continue
+            c, s = math.cos(a), math.sin(a); p = A((c * r(y), y, s * r(y))); strip(M @ p, M @ (A((c * r(y - l), y - l, s * r(y - l))) - p), (-s, 0, c), (c, .35, s), l, r(y - l * .5) * 6.28 / n * 1.5, FRINGE, straw(t) * (1.02, 1, .94), (.0, .05, .08))
+    for _ in range(7): a = 1.1 + rr(-.5, .5); q = rr(1.2, 2.0); strip((math.cos(a) * q, .06, math.sin(a) * q), (rr(-1, 1), 0, rr(-1, 1)), (rr(-1, 1), 0, rr(-1, 1)), (0, 1, 0), rr(.5, .8), .6, FRINGE, straw(.75), (.02, .06, .02))      # pulled out and dropped
+@one
+def clump(c, n, r=.30):
+    for _ in range(n):
+        o = norm(A((rr(-1, 1), rr(.5, 1.6), rr(-1, 1)))); u = norm(np.cross(o, (rr(-1, 1), rr(-1, 1), rr(-1, 1)))); v = np.cross(o, u); p = c + A((rr(-r, r), rr(-.10, .14), rr(-r, r))); k = rr(.10, .17); t = A((.40, .47, .13)) * rr(.55, 1.15); add([p - u * k, p + v * k * .85 - o * .03, p + u * k * 1.1 - o * .05, p - v * k * .85 - o * .03], [(0, 1, 2), (0, 2, 3)], [(0, .5), (.5, 1), (1, .5), (.5, 0)], PLAIN, t, np.repeat([o], 4, 0), loose=True)
 @model('trellis')      # gourds grown over a bamboo frame
 def trellis():
     W, D = 3.4, 2.4
     for x in (-1, 0, 1): [pole((x * W / 2, -.1, z * D / 2), (x * W / 2, 1.85, z * D / 2), .036, sides=5) for z in (-1, 1)]; pole((x * W / 2, 1.8, -D / 2 - .2), (x * W / 2, 1.8, D / 2 + .2), .03, sides=5)
     for i in range(6): z = -D / 2 + i * D / 5; pole((-W / 2 - .2, 1.86, z), (W / 2 + .2, 1.86, z), .02, sides=4)
-    for _ in range(26): a = rr(0, 6.28); x, z = rr(-W / 2, W / 2), rr(-D / 2, D / 2); frond((x, 1.95 + rr(0, .1), z), (math.cos(a), 0, math.sin(a)), rr(.8, 1.2), A((.42, .74, .28)) * (1, rr(.85, 1.1), 1), (0, 1, 0), .55, .16)
-    for _ in range(9): a = R.integers(4); x, z = ((rr(-1.6, 1.6), D / 2), (rr(-1.6, 1.6), -D / 2), (W / 2, rr(-1, 1)), (-W / 2, rr(-1, 1)))[a]; strip((x, 1.95, z), (0, -1, 0), (1, 0, 0) if a < 2 else (0, 0, 1), (0, .2, 1) if a == 0 else (0, .2, -1) if a == 1 else (1, .2, 0) if a == 2 else (-1, .2, 0), rr(.6, 1.2), .8, PALM, A((.42, .74, .28)) * rr(.7, 1.1), (0, .05, .03))
+    for _ in range(44):      # vines: broad leaves in clumps, the frame showing between them
+        side = R.random() < .35; x, z = rr(-W / 2, W / 2), rr(-D / 2, D / 2)
+        if noise3(A((x, 0, z)), 1.3) < -.22: continue
+        c = A((x, 1.93, z)) if not side else A(((x, rr(.9, 1.8), math.copysign(D / 2, z)) if R.random() < .6 else (math.copysign(W / 2, x), rr(.9, 1.8), z))); clump(c, 9)
     for _ in range(5): lathe([(0, -.42), (.07, -.38), (.085, -.22), (.05, -.05), (0, 0)], (rr(-1.4, 1.4), 1.78, rr(-1, 1)), 7, PLAIN, (.55, .72, .36))
 @model('cache')      # what the camp is for: rice, rounds and mortar bombs under a leaf sheet
 def cache():

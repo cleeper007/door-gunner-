@@ -18,7 +18,7 @@
   G.pixels = pixels;
   G.prepLand = async () => {
     const [h, f, o] = await Promise.all(['land_h', 'land_f', 'land_o'].map(pixels)), n = N * N; HI = new Float32Array(n); JU = new Float32Array(n); ED = new Uint8Array(n); PL = new Uint8Array(n); DI = new Uint8Array(n); HO = new Float32Array(ON * ON);
-    for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; }
+    for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; } G.wearCamps(DI, N, S);
     for (let i = 0; i < ON * ON; i++) HO[i] = (o.data[i * 4] * 256 + o.data[i * 4 + 1]) / 65535 * 600 - 8;
     // which way each plot lies: the bunds give two directions a right angle apart, the long side picks one. Rows of rice follow it
     PA = new Uint8Array(n); PI = new Uint16Array(n); G.plots = []; const st = new Int32Array(n); for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || PI[s0]) continue; const id = G.plots.length + 1; let t = 0, e = 0, C = 0, D = 0, mx = 0, mz = 0, xx = 0, zz = 0, xz = 0; st[t++] = s0; PI[s0] = id; while (e < t) { const k = st[e++], i = k % N, j = k / N | 0; mx += i; mz += j; if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { const gx = ED[k + 1] - ED[k - 1], gz = ED[k + N] - ED[k - N], m = gx * gx + gz * gz; if (m > 200 && ED[k] < 250) { const x2 = (gx * gx - gz * gz) / m, y2 = 2 * gx * gz / m; C += x2 * x2 - y2 * y2; D += 2 * x2 * y2; } for (const q of [k - 1, k + 1, k - N, k + N]) if (PL[q] === c && !PI[q]) { PI[q] = id; st[t++] = q; } } }
@@ -112,7 +112,7 @@
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
           else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
           if(kind<1.5)c*=mix(1.,.34,smoothstep(.40,.84,ed));c=mix(c,fc,inn);nn=mix(nn,fn,inn);if(kind<1.5)gNw=normalize(mix(gNw,vec3(0.,1.,0.),inn*.96));}
-        gWet=max(gWet,uRain*.75*(w.z+w.w*.8)*smoothstep(.62,.35,mid));gWet*=1.-smoothstep(.06,.22,steep);
+        {float wr=uRain*(w.z+w.w*.8);c*=mix(vec3(1.),vec3(.82,.62,.50),wr*.8);gWet=max(gWet,wr*mix(.30,.70,smoothstep(.50,.36,mid)));}gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
         float hill=smoothstep(215.,300.,length(q));c=mix(c,vec3(.022,.034,.011)*(.6+.8*mid),hill*wj*.92);
         {float bn=burnAt(q,(mic-.5)*6.+(vn(q*1.3)-.5)*4.+(vn(q*3.1)-.5)*2.);if(bn>.01)c=mix(c,vec3(.020,.017,.014)*(.6+.9*vn(q*2.3))+c*.10,bn*.92*(1.-min(gWet*1.4,1.)));}

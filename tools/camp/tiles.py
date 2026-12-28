@@ -29,9 +29,11 @@ def strands(n, pal, wid, length, y0, lean, wrapy, base, curl=.02, tip=.0):      
 STRAW = [(.60, .49, .30), (.52, .43, .28), (.66, .55, .35), (.45, .38, .27), (.57, .50, .38), (.38, .31, .21), (.70, .60, .40)]
 def thatch():
     c, h, a = strands(5200, STRAW, (2, 5), lambda: R.uniform(.18, .6), lambda: R.uniform(0, 1), .10, True, (.20, .16, .10)); return c * (.80 + .4 * noise(5, 3, seed=1))[..., None], slope(h, 2.6), None
+def level(c, a, mean):      # the same brightness from the tied end down, so a course does not draw a dark line under itself; only the last tips go darker
+    w = a + 1e-3; row = gaussian_filter((c.mean(2) * w).sum(1) / w.sum(1), 24, mode='nearest'); return c * ((1 - .30 * sm(.84, 1., Y[:, 0])) * np.mean(mean) / row)[:, None, None]
 def fringe():
     dens = noise(9, 1, seed=2)[0]; c, h, a = strands(3000, STRAW, (2, 5), lambda: min(1.08, R.uniform(.42, .74) + abs(R.normal(0, .13))), lambda: -.08, .05, False, (.30, .24, .15), .05, .5)
-    a = np.clip(a, 0, 1); a[:int(S * .30)] = 1; return c, slope(h, 2.6, False), a
+    a = np.clip(a, 0, 1); a[:int(S * .30)] = 1; return level(c, a, (.49, .415, .28)), slope(h, 2.6, False), a
 def mat():      # split bamboo woven over two, under two
     n = 28; q = S / n; col = np.zeros((S, S, 3)); h = np.zeros((S, S)); xi, yi = (X * n).astype(int), (Y * n).astype(int); u, v = X * n - xi, Y * n - yi; over = ((xi + yi) % 4) < 2; tx = R.uniform(.74, 1.14, n); ty = R.uniform(.68, 1.08, n); wx = R.uniform(-.022, .022, (n, 3)); wy = R.uniform(-.022, .022, (n, 3))
     gx, gy = noise(170, 6, seed=3), noise(6, 170, seed=4); rx = 1 - (2 * u - 1) ** 2; ry = 1 - (2 * v - 1) ** 2; base = np.array((.58, .49, .33)); cx = (base + wx[xi] * .5) * (tx[xi] * (.66 + .62 * gx))[..., None]; cy = (base * (.92, .94, .98) + wy[yi] * .5) * (ty[yi] * (.66 + .62 * gy))[..., None]
@@ -56,7 +58,7 @@ def wood():
 def cloth():
     n = 128; u, v = X * n * np.pi, Y * n * np.pi; w = np.abs(np.sin(u)) * (np.sin(u + v) > 0) + np.abs(np.sin(v)) * (np.sin(u + v) <= 0); c = mix((.50, .455, .345), (.66, .61, .48), w * .7 + .3 * noise(80, 80, seed=40)); c = mix(c, (.40, .29, .19), sm(.35, .95, noise(4, 4, seed=41)) * .5); return c, slope(gaussian_filter(w, 1, mode='wrap') * .5 + noise(5, 4, seed=42) * 3, 2.2), None
 def palm():      # nipa: long folded leaflets doubled over a lath, some split, some curled
-    P = [(.56, .49, .37), (.47, .40, .29), (.62, .54, .40), (.40, .34, .25), (.53, .43, .29)]; c, h, a = strands(420, P, (20, 44), lambda: R.uniform(.55, .90) + abs(R.normal(0, .08)), lambda: -.05, .045, False, (.26, .21, .15), .06, .75); a = np.clip(a, 0, 1); a[:int(S * .32)] = 1; g = noise(200, 3, seed=50); c = c * (.62 + .74 * g)[..., None]; return c, slope(gaussian_filter(h, 1.5) * 1.5 + g * .30, 2.2, False), a
+    P = [(.56, .49, .37), (.47, .40, .29), (.62, .54, .40), (.40, .34, .25), (.53, .43, .29)]; c, h, a = strands(420, P, (20, 44), lambda: R.uniform(.55, .90) + abs(R.normal(0, .08)), lambda: -.05, .045, False, (.26, .21, .15), .06, .75); a = np.clip(a, 0, 1); a[:int(S * .32)] = 1; g = noise(200, 3, seed=50); c = level(c * (.62 + .74 * g)[..., None], a, (.47, .40, .29)); return c, slope(gaussian_filter(h, 1.5) * 1.5 + g * .30, 2.2, False), a
 def earth():
     a, b, f = noise(5, 5, seed=60), noise(22, 22, seed=61), noise(90, 90, seed=62); c = mix((.36, .215, .125), (.56, .37, .235), sm(.25, .75, b * .6 + f * .4)); c *= (.76 + .45 * a)[..., None]; return c, slope(a * 2 + b * 2.6 + f * .7, 3), None
 def plain():

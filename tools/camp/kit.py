@@ -66,7 +66,7 @@ def lathe(pts, at=(0, 0, 0), sides=12, layer=PLAIN, tint=(1, 1, 1), squash=(1, 1
 @one
 def bag(c, yaw=0, size=(.29, .105, .17), tint=None, tilt=0, **k):      # a filled sandbag, slumped flat underneath
     nu, nv = 9, 6; a = np.linspace(0, 2 * np.pi, nu); b = np.linspace(-np.pi / 2, np.pi / 2, nv); sg = lambda x, e: np.sign(x) * np.abs(x) ** e; B, AA = np.meshgrid(b, a, indexing='ij'); V = np.stack([sg(np.cos(B), .45) * sg(np.cos(AA), .55) * size[0], sg(np.sin(B), .7) * size[1], sg(np.cos(B), .45) * sg(np.sin(AA), .6) * size[2]], -1); V[..., 1] *= np.where(V[..., 1] < 0, .8, 1); V += (noise3(V + rr(0, 50), 5) * .018)[..., None]; V[:, -1] = V[:, 0]; V = V.reshape(-1, 3) @ rot(tilt, yaw, rr(-.05, .05)).T + A(c)
-    v = rr(.72, 1.08); add(V, gridF(nu, nv, True), np.stack([AA / 6.283 * 2, B / 3.14 + .5], -1).reshape(-1, 2) * .5 + rr(0, 1), CLOTH, A((v, v * rr(.93, 1), v * rr(.82, .97))) if tint is None else tint, **k)
+    v = rr(.44, .66); t = A((v, v * rr(.90, .97), v * rr(.68, .80))); low = np.clip(.5 - (V[:, 1] - c[1]) / size[1] * .9, 0, .75)[:, None]; add(V, gridF(nu, nv, True), np.stack([AA / 6.283 * 2, B / 3.14 + .5], -1).reshape(-1, 2) * .5 + rr(0, 1), CLOTH, t * (1 - low) + A((.42, .27, .17)) * low if tint is None else tint, **k)
 def bags(path, rows, y=0, inset=.02, **k):      # a wall of bags laid like bricks along a path
     P = A(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = d[-1]
     for j in range(rows):
@@ -104,21 +104,25 @@ def slope(EL, ER, RR_, RL, thick=.17, rows=None, leaf=FRINGE, tone=1., shag=1., 
     V = A([surf(s, t, thick) for t in T for s in S]); o = rr(0, 1); W = lambda t: Wr + (We - Wr) * t; UV = [((s - .5) * W(t) / 1.05 + o, t * L / 1.05) for t in T for s in S]; F = gridF(nu, nv); f = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]]); ok = f @ out > 0 or np.linalg.norm(f) < 1e-9 and np.cross(V[F[-1, 1]] - V[F[-1, 0]], V[F[-1, 2]] - V[F[-1, 0]]) @ out > 0; tone_ = tone * rr(.92, 1.06); T3 = A([straw(tone_) * .5 + .5 * tone_ for _ in V]); GID[0] += 1; GID[1] = GID[0]; add(V, F if ok else F[:, ::-1], UV, layer, T3)
     if under:
         V2 = A([surf(s, t, 0) for t in T[::1] for s in S]); add(V2, F[:, ::-1] if ok else F, UV, PALM if leaf == PALM else THATCH, (.62, .56, .48)); E = np.r_[V[-nu:], V2[-nu:]]; g = gridF(nu, 2); fe = np.cross(E[g[0, 1]] - E[g[0, 0]], E[g[0, 2]] - E[g[0, 0]]); add(E, g if fe @ down > 0 else g[:, ::-1], [(s * We / 1.0, k * .12) for k in (0, 1) for s in S], THATCH, (.72 * tone,) * 3)
-    GID[1] = None; n = rows or max(2, round(L / .36))
-    for j in range(n):
-        t = (j + .35) / n; w = W(t); m = max(1, int(round(w / .62 * dens)))
-        for i in range(m):
-            if R.random() < .10: continue
-            s = (i + .5 + rr(-.32, .32)) / m; tt = np.clip(t + rr(-.06, .06), .0, .97); l = min(rr(.55, .85), (1 - tt) * L + .22); a = rr(-.09, .09); k = rr(.3, 1.2) * shag; ww = w / m * rr(1.25, 1.7); strip(surf(s, tt, thick), down * math.cos(a) + side * math.sin(a), side, out, l, ww, leaf, straw(tone), (-.045, .018 * k, .040 * k), fine=(i + j) % 2 == 1)
+    GID[1] = None; n = rows or max(3, round(L / .50)); tile = 1.0 if leaf == FRINGE else 1.15
+    for j in range(n):      # laid in long courses from the eave up, each lapping the one below, so from the air it is one combed surface with a few soft lines
+        t0, t1 = max(0., (j - .45) / n), min((j + 1.10) / n, .985); Wj = W((t0 + t1) / 2); x = -rr(0, 1.8)
+        while x < Wj:
+            w = rr(2.4, 3.8); a, b = max(0., x) / Wj, min(Wj, x + w * 1.3) / Wj; x += w
+            if (b - a) * Wj < .4: continue
+            m = max(2, int((b - a) * Wj / .55) + 1); u0, c = rr(0, 1), straw(tone * rr(.98, 1.02)) * .28 + .72 * tone; e = [rr(-.05, .05) / L for _ in range(m)]; kk = shag * rr(.8, 1.2); V, UV, N = [], [], []
+            for q in range(4):
+                for i in range(m): s = a + (b - a) * i / (m - 1); t = t0 + (t1 + e[i] - t0) * q / 3; V.append(surf(s, min(t, .99), thick) + out * (.008 + .024 * kk * (q / 3) ** 1.5)); UV.append((u0 + s * Wj / tile, q / 3 * .985)); N.append(out + down * .10 * (q / 3))
+            F = gridF(m, 4); V = A(V); f = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]]); add(V, F if f @ out > 0 else F[:, ::-1], UV, leaf, c, norm(A(N)), loose=True)
     m = max(2, int(We / .55 * dens))
     for lay in range(2):      # the eave: long loose ends hanging past the edge
         for i in range(m): s = np.clip((i + .5 + rr(-.3, .3)) / m, .01, .99); p = surf(s, .965 - .04 * lay, thick * (.95 - .5 * (lay == 0))); strip(p, down + side * rr(-.08, .08), side, out, eave * rr(.75, 1.3) + .1, We / m * rr(1.05, 1.5), leaf, straw(tone * (.80 if lay == 0 else 1.)), (0, .012, -.03), droop=.10 * shag, fine=lay == 0 and i % 2 == 1)
     return at, out, down
 def ridge(a, b, r=.15, tone=1., leaf=FRINGE, sticks=True, side=(0, 0, 1), pitch=1.):
-    a, b, side = A(a, float), A(b, float), A(side, float); L = np.linalg.norm(b - a); n = max(3, int(L / .5)); d = (b - a) / L; P = A([a + (b - a) * i / n + (0, .02 * math.sin(i * 1.9) + .03 * math.sin(math.pi * i / n) * -1, 0) for i in range(n + 1)]); add_ = lambda q: None; tube(P, [r * rr(.88, 1.12) for _ in P], THATCH, straw(tone) * .9, 8, True, 1.)
+    a, b, side = A(a, float), A(b, float), A(side, float); L = np.linalg.norm(b - a); n = max(3, int(L / .5)); d = (b - a) / L; P = A([a + (b - a) * i / n + (0, .02 * math.sin(i * 1.9) + .03 * math.sin(math.pi * i / n) * -1, 0) for i in range(n + 1)]); add_ = lambda q: None; tube(P, [r * rr(.88, 1.12) for _ in P], THATCH, straw(tone) * .70, 8, True, 1.)
     m = max(2, int(L / .5))
     for i in range(m):
-        for sg in (-1, 1): c = a + d * L * (i + .5 + rr(-.2, .2)) / m + (0, r * .75, 0) + side * sg * r * .35; dn = norm(side * sg + A((0, -pitch, 0))); strip(c, dn, d, norm(A((0, 1, 0)) * 1 / max(pitch, .4) + side * sg), rr(.42, .62), L / m * rr(1.1, 1.5), leaf, straw(tone * 1.06), (0, .03, .035))
+        for sg in (-1, 1): c = a + d * L * (i + .5 + rr(-.2, .2)) / m + (0, r * 1.02, 0) + side * sg * r * .04; dn = norm(side * sg + A((0, -pitch, 0))); strip(c, dn, d, norm(A((0, 1, 0)) * 1 / max(pitch, .4) + side * sg), rr(.58, .78), L / m * rr(1.3, 1.8), leaf, straw(tone * .92), (.012, .055, .03))
     if sticks:
         for i in range(max(2, int(L / 1.15))):
             c = a + d * (L * (i + .5) / max(2, int(L / 1.15)) + rr(-.1, .1)) + (0, r * 1.2, 0)
@@ -127,5 +131,5 @@ def frond(p, d, L=1.6, tint=(.62, .86, .42), out=(0, 1, 0), w=.5, droop=.25, n=3
     p, d, o = A(p, float), norm(A(d, float)), A(out, float); s = norm(np.cross(o, d)); tt = A(tint) * rr(.7, 1.15)
     for i in range(n):
         for sg in (-1, 1): t = (i + .15) / n; strip(p + d * L * t * .75, d * (.62 + .5 * t) + s * sg * .8, norm(d - s * sg), norm(o + s * sg * .2), w * (1.15 - .35 * t), L / n * 1.15, PALM, tt * rr(.88, 1.12), (.015, .06, .02), droop=droop, cols=1, v=(.42, 1.), fine=sg > 0, wide=.62)
-def tuft(p, h=.5, w=.6, tint=(.55, .72, .32), n=2, fine=True):      # weeds, stood on their heads out of the straw tile
-    for i in range(n): a = rr(0, 3.14); s = A((math.cos(a), 0, math.sin(a))); strip(A(p, float) - (0, .05, 0), (rr(-.2, .2), 1, rr(-.2, .2)), s, np.cross(s, (0, 1, 0)), h * rr(.7, 1.2), w, FRINGE, A(tint) * rr(.7, 1.15), (0, .03, .10), v=(.56, .98), fine=fine)
+def tuft(p, h=.42, tint=(.62, .72, .30), n=4, fine=True):      # weeds, stood on their heads out of the straw tile, leaning every way
+    for i in range(n): a = i / n * 6.28 + rr(-.5, .5); d = A((math.cos(a), 0, math.sin(a))); strip(A(p, float) - (0, .04, 0) + d * .03, d * rr(.25, .7) + (0, 1, 0), np.cross(d, (0, 1, 0)), d, h * rr(.7, 1.25), rr(.16, .30), FRINGE, A(tint) * rr(.6, 1.1), (0, .02, .10), cols=1, v=(.72, .995), fine=fine, wide=.7)

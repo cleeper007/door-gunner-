@@ -8,7 +8,7 @@ def crack(parts):      # what flies as one piece. Poles and bags stay whole; wal
         P = [p for p in parts if p['g'] == g]; n += 1
         if P[0]['stay']: [out.append(dict(p, c=0)) for p in P]; continue
         V = np.vstack([p['V'] for p in P]); m = V.mean(0); _, sv, ax = np.linalg.svd(V - m, full_matrices=False); q = (V - m) @ ax.T; e = np.ptp(q, 0)
-        if e[1] < 1.45: [out.append(dict(p, c=n)) for p in P]; continue
+        if e[1] < 1.45 and not (P[0]['loose'] and e[0] > 1.9): [out.append(dict(p, c=n)) for p in P]; continue
         k = [max(1, round(e[i] / 1.15)) for i in (0, 1)]; S = np.array([(q[:, 0].min() + (i + .5 + r.uniform(-.34, .34)) * e[0] / k[0], q[:, 1].min() + (j + .5 + r.uniform(-.34, .34)) * e[1] / k[1]) for i in range(k[0]) for j in range(k[1])])
         for p in P:
             c = ((p['V'][p['F']].mean(1) - m) @ ax.T)[:, :2]; w = np.argmin(((c[:, None] - S[None]) ** 2).sum(-1), 1)

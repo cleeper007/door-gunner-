@@ -15,6 +15,8 @@ Space is in metres, up at +y. The game draws it all 1.36 times larger, as it doe
 - Every pole, bag, wall slab and strip of thatch is its own piece, numbered in the file. That is what lets a building come apart. `stay=True` is for earth, which stays where it is. A shape made from several parts that must fly as one goes in a function marked `@one`.
 - `fine=True` is detail phones leave out. `loose=True` is anything with ragged edges, which casts no shadow.
 - Where each thing stands, how many rounds it takes, what burns and what it is worth is in `js/camp.js`: `PLAN` and `KIND`.
+- A `PLAN` has `list` (what stands where), `yards` and `paths` (bare trodden ground), `runs` (fences, which leave a gap where a path goes through), `trees` and `ash` (burnt ground round a ruin). The trees and grass of the valley keep clear of all of it by themselves.
+- `hp` in `KIND` is rounds on target. One round counts once for each building it goes through, however fast the game is running.
 - After any change here run `node tools/check.js --fix`.
 
 ## What it is based on
