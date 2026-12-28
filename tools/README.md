@@ -50,6 +50,16 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 
 **What was learned with it (2026).** Drawing is the slow part; the game code is under 2 ms a frame. What counts most is how many times each pixel is painted, so near things are drawn first and the sky last: `G.ORDER` in `js/util.js` holds the order, and it halved the drawing time. Trees, grass, bloom and the river gave nothing worth having when taken out. The mirror in the river draws its own coarse ground (layer 2, `js/land.js`). Shadow trees that cannot reach the view are skipped (`js/flora.js`). Sounds the game makes up itself must be built before play, never at first use: that was a 30 ms stutter.
 
+## Sound: check the mix when nobody can listen
+
+    node tools/sound/listen.js out                  plays the real sound code without a sound card: a wav of each scene and how loud it is
+    node tools/sound/listen.js out ak85 gun fight   only those
+    python3 tools/sound/takes.py                    makes the effects again. Add names (m60 rotor rain ...) for some of them
+
+The top of `listen.js` says what the mix aims for. Every take is repaired from the untouched recordings in git (`a65e6a0`), so change `takes.py` and run it again. No other sound may be exactly as long as an `m60` take: `perf.js gun` knows our gun by its length.
+
+The songs were made smaller with `ffmpeg -i theme.mp3 -ac 1 -ar 22050 -b:a 64k` (it only ever plays through the helmet radio, so nothing is lost) and `ffmpeg -i opening.mp3 -c copy -t 19` (the film cuts it at 15.9 seconds).
+
 ## Preflight
 
     node tools/check.js            scripts that do not parse, missing files, unused files, a wrong loading bar
@@ -67,6 +77,7 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 | `crew/` | the men | its own README |
 | `cabin/` | `models/cabin.bin` and `tex/cb_*.webp`: the inside of our own ship | its own README |
 | `camp/` | `models/camp.bin` and `tex/camp_*.webp`: houses, watchtowers, bunkers and fences | its own README |
+| `sound/` | `audio/sfx/*`: repaired guns, the rotor, wind, rain, motors, hits | Python with numpy and scipy, ffmpeg |
 | `ui/`, `voice/` | map, lettering, radio voices | Python, see each file |
 
 Sky, for example:
