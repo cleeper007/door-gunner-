@@ -125,7 +125,11 @@
           vec4 rf=mirrorSoft(vW,V,n,.007+.026*br+.03*uRain,.5+br*1.6);float s=max(dot(R,uSun),0.);vec3 sp=uSunCol*(pow(s,900.)*14.+pow(s,90.)*.5)*uGlow*(1.-rf.a)*gFarS;
           sp+=flareGlint(vW,R,260.);vec3 body=outgoingLight*.72;outgoingLight=mix(outgoingLight,mix(body,rf.rgb,clamp(F*2.3+.09,0.,.97)*(1.-.25*step(.5,uRain)))+sp+uAmbL*rq.x*.16*smoothstep(110.,30.,length(vFogV)),gWet);}\n#include <opaque_fragment>`);
     });
-    idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.layers.enable(2); m.matrixAutoUpdate = false; scene.add(m); });
+    idx.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.renderOrder = G.ORDER.land; m.matrixAutoUpdate = false; scene.add(m); });
+    // the mirror picture is half size and rippled, so it gets the same ground from every second point: a quarter of the triangles
+    if (!low) { const two = []; for (let cj = 0; cj < CN; cj++) for (let ci = 0; ci < CN; ci++) { const l = []; for (let j = cj * cs; j < (cj === CN - 1 ? M : (cj + 1) * cs); j += 2) for (let i = ci * cs; i < (ci === CN - 1 ? M : (ci + 1) * cs); i += 2) { const a = j * (M + 1) + i, b = a + 2, c = a + 2 * (M + 1), d = c + 2; l.push(a, c, b, b, c, d); } two.push(l); }
+      const last = rings.length - 1; for (let q = 0; q < 8; q++) { const l = []; for (let r = -1; r < last; r += 2) for (let k = q * per / 8, s = Math.min(r + 2, last); k < (q + 1) * per / 8; k += 2) { const a = ringI(r, k), b = ringI(r, k + 2), c = ringI(s, k), d = ringI(s, k + 2); l.push(a, b, c, b, d, c); } two.push(l); }
+      two.forEach((l, i) => { const m = new THREE.Mesh(chunk(l), mat); m.receiveShadow = i < CN * CN; m.renderOrder = G.ORDER.land; m.layers.set(2); m.matrixAutoUpdate = false; scene.add(m); }); }
 
     // ---------- river ----------
     const wm = new THREE.ShaderMaterial({
@@ -152,7 +156,7 @@
         float st=vn(vec2(rx*1.4+n1.x*.7,q.y*.11-t*.055))*vn(vec2(rx*.35+3.,q.y*.05-t*.05));float fm=smoothstep(.52,.72,st)*(.4+.6*vn(q*4.));float lap=smoothstep(.10,.02,dep+(vn(q*1.1+t*.4)-.5)*.10)*smoothstep(.45,.75,vn(q*3.1-t*.25));c=mix(c,vec3(.5,.45,.34)*lt,min(.5,(fm*.05+lap*.13))*smoothstep(260.,60.,d));
         if(uRain>.5)c+=uAmbL*rn.x*.16*smoothstep(110.,30.,d);gl_FragColor=vec4(airFog(c,-V,d),1.);}`
     });
-    const wg = new THREE.PlaneGeometry(700, 4600, 1, 24).rotateX(-Math.PI / 2), rm = new THREE.Mesh(wg, wm); rm.frustumCulled = false; scene.add(rm); G.riverMesh = rm;
+    const wg = new THREE.PlaneGeometry(700, 4600, 1, 24).rotateX(-Math.PI / 2), rm = new THREE.Mesh(wg, wm); rm.frustumCulled = false; rm.renderOrder = G.ORDER.river; scene.add(rm); G.riverMesh = rm;
 
     // ---------- mirror pass: the scene flipped about the water, drawn small, only what matters at a distance ----------
     const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 0 }), vc = new THREE.PerspectiveCamera(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), rq = new THREE.Matrix4(), pl = new THREE.Plane(), cp = new THREE.Vector4(), qv = new THREE.Vector4();

@@ -157,7 +157,7 @@
 
   // ---------- every frame ----------
   G.updateCamps = (dt, tell) => { if (!G.hearths) return;
-    for (let i = 0; i < 2 && queue.length; i++) drop(...queue.shift());
+    if (queue.length) drop(...queue.shift()); // one a frame: each takes a few milliseconds
     for (const b of alive) { let n = 0; for (const t of b.live) { t.t += dt; if (t.t <= 0 || !pose(b, t)) b.live[n++] = t; } b.live.length = n; send(b); if (!n) alive.delete(b); }
     for (const b of built) if (b.fire && !b.down) { b.fire += dt; const u = clamp(b.fire / b.fuse); if (u - b.char > .04) scorch(b, u, b.o); b.lit -= dt; if (b.lit <= 0 && b.fuse - b.fire > .2) { b.lit = .5; for (let i = 0, got = 0; i < 30 && got < 3; i++) { const t = b.bits[1 + Math.random() * (b.bits.length - 1) | 0]; if (!t || t.gone || !t.v.length) continue; const x = t.c.x + b.g.position.x, y = t.c.y + b.g.position.y, z = t.c.z + b.g.position.z; if (y - b.y < b.top * .5 || Math.hypot(t.c.x - b.o.x, t.c.z - b.o.z) > b.rad * (.35 + 2.4 * u)) continue; got++; const d = Math.hypot(x - b.px, z - b.pz) + .1, F = { up: 1, x: x + (x - b.px) / d * .8, y: y + .75, z: z + (z - b.pz) / d * .8, s: Math.min(3.5, rnd(.7, 1.05) * (1.3 + b.rad * .22) * (.6 + .5 * u)), L: 1.1, t: Math.min(1.5, b.fuse - b.fire + .4), n: Math.random() * .1 }; G.fires.push(F); b.flames.push(F); if (b.flames.length > 10) b.flames.shift(); } }
       if (Math.random() < dt * 2.2 * u && b.bits.length > 1) { const t = b.bits[1 + Math.random() * (b.bits.length - 1) | 0]; if (!t.post) loose(b, t, rnd(-.6, .6), 0, rnd(-.6, .6)); } if (b.fire > b.fuse) { fell(b); } }

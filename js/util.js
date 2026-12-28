@@ -8,6 +8,8 @@ window.G = {};
   G.clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
   G.lerp = (a, b, t) => a + (b - a) * t;
   G.smooth = (a, b, v) => { const t = G.clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  // Draw order of the solid things, nearest first, so the costly ground shader never runs on a pixel that something nearer will cover: the ship, then plants, houses and men (0), then ground, river, and the sky last of all
+  G.ORDER = { ship: -5, land: 3, river: 4, sky: 10 }; G.drawFirst = g => g.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = G.ORDER.ship; });
   G.damp = (a, b, k, dt) => G.lerp(a, b, 1 - Math.exp(-k * dt));
 
   const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };

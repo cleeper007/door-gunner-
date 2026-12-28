@@ -78,7 +78,7 @@
         else{c+=uSunCol*(disc*14.+pow(max(s,0.),1400.)*3.+pow(max(s,0.),180.)*.55)*uGlow;}
         gl_FragColor=vec4(c,0.);}`
     });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 40, 24), skyMat); sky.frustumCulled = false; sky.layers.enable(2); sky.renderOrder = -10; scene.add(sky);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 40, 24), skyMat); sky.frustumCulled = false; sky.layers.enable(2); sky.renderOrder = G.ORDER.sky; scene.add(sky);
 
     // ---------- light ----------
     const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x444422, 1);
@@ -93,9 +93,11 @@
     const karstMat = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true }), function karstHook(s) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVeg;varying vec3 vK;varying float vVeg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=(instanceMatrix*vec4(position,1.)).xyz;vVeg=aVeg;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK;varying float vVeg;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
       {float a=vK.x*.72+vK.z*.69,b=vK.x*.69-vK.z*.72;float st=vn(vec2(a*.33,vK.y*.035))*.6+vn(vec2(b*.33,vK.y*.035))*.4,fi=vn(vec2(a*1.1,vK.y*.16)+b*.2),lf=vn(vK.xz*.5+vK.y*.37)*.6+vn(vK.zy*.9+vK.x*.5)*.4;diffuseColor.rgb*=mix((.34+.86*st*st)*(.62+.6*fi)*vec3(.97,.94,.87),vec3(.35+1.25*lf),smoothstep(.35,.65,vVeg));}`); });
-    const kd = { k5: [], k12: [], k23: [] }, ledge = [], kk = Object.keys(kd), KM = {};
-    [[.42, 690, 4, 200], [1.32, 800, 5, 250], [2.35, 640, 3, 170], [3.25, 820, 5, 240], [-2.42, 900, 4, 230], [-.62, 760, 4, 235], [-1.52, 1180, 3, 150]].forEach(([a, r, n, h], c) => { for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * rr(.075, .115), q2 = r * rr(.88, 1.2), x = Math.cos(b) * q2, z = Math.sin(b) * q2, H = h * (i === (c % n) ? 1 : rr(.42, .82)), k = kk[(c + i) % 3], w = H * rr(.78, 1.12); mtx.compose(new THREE.Vector3(x, height(x, z) - H * .10, z), q.setFromEuler(ev.set(0, rr(0, 6.28), 0)), new THREE.Vector3(w, H, w * rr(.85, 1.15))); kd[k].push(mtx.clone()); } });
-    for (const k of kk) { const g = G.karst[k], P = g.attributes.position, Nn = g.attributes.normal, V = g.attributes.aVeg, m = KM[k] = new THREE.InstancedMesh(g, karstMat, kd[k].length), v = new THREE.Vector3(), nm = new THREE.Vector3(); kd[k].forEach((M, i) => { m.setMatrixAt(i, M); const e = M.elements, H = e[5]; for (let t = 0, made = 0; t < 2600 && made < (lowPower ? 150 : 520); t++) { const id = R() * P.count | 0; if (V.getX(id) < .55 || Nn.getY(id) < .28) continue; v.fromBufferAttribute(P, id).applyMatrix4(M); const s = rr(.55, 1.15); ledge.push([v.x + rr(-3, 3), v.y - 1.2 * s, v.z + rr(-3, 3), s]); made++; } }); m.computeBoundingSphere(); m.layers.enable(2); scene.add(m); }
+    const kd = { k5: [], k12: [], k23: [] }, ledge = [], kk = Object.keys(kd);
+    [[.42, 690, 4, 200], [1.32, 800, 5, 250], [2.35, 640, 3, 170], [3.25, 820, 5, 240], [-2.42, 900, 4, 230], [-.62, 760, 4, 235], [-1.52, 1180, 3, 150]].forEach(([a, r, n, h], c) => { for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * rr(.075, .115), q2 = r * rr(.88, 1.2), x = Math.cos(b) * q2, z = Math.sin(b) * q2, H = h * (i === (c % n) ? 1 : rr(.42, .82)), k = kk[(c + i) % 3], w = H * rr(.78, 1.12); mtx.compose(new THREE.Vector3(x, height(x, z) - H * .10, z), q.setFromEuler(ev.set(0, rr(0, 6.28), 0)), new THREE.Vector3(w, H, w * rr(.85, 1.15))); kd[k].push(mtx.clone()); kd[k][kd[k].length - 1].c = c; } });
+    for (const k of kk) { const g = G.karst[k], P = g.attributes.position, Nn = g.attributes.normal, V = g.attributes.aVeg, v = new THREE.Vector3(), nm = new THREE.Vector3(); kd[k].forEach(M => { const e = M.elements, H = e[5]; for (let t = 0, made = 0; t < 2600 && made < (lowPower ? 150 : 520); t++) { const id = R() * P.count | 0; if (V.getX(id) < .55 || Nn.getY(id) < .28) continue; v.fromBufferAttribute(P, id).applyMatrix4(M); const s = rr(.55, 1.15); ledge.push([v.x + rr(-3, 3), v.y - 1.2 * s, v.z + rr(-3, 3), s]); made++; } });
+      // one mesh for each cluster, so the ones behind you are not drawn
+      for (const c of new Set(kd[k].map(M => M.c))) { const L = kd[k].filter(M => M.c === c), m = new THREE.InstancedMesh(g, karstMat, L.length); L.forEach((M, i) => m.setMatrixAt(i, M)); m.computeBoundingSphere(); m.layers.enable(2); scene.add(m); } }
 
     // ---------- camps and the bridge ----------
     const B = new G.Builder(), bam = '#8d7748', wood = '#6e5236';

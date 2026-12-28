@@ -16,6 +16,9 @@ Everything is in `tools/`, and `tools/README.md` has the details. Node with Play
 | Click through menus or the phone layout | the studio words `page`, `press`, `drag`, `key`, `touch` |
 | Measure difficulty | `node tools/studio/studio.js play --runs 4 --skill .6` |
 | Film a clip | the studio word `clip:NAME:4` |
+| Check the gun is steady at any frame rate | `node tools/perf.js gun` |
+| Find what makes a frame slow, or a stutter | `node tools/perf.js weigh`, `cpu` or `spikes` |
+| Prove a change made drawing faster | `node tools/perf.js time --against main`, or `try "CODE"` for a quick idea |
 | Check before publishing | `node tools/check.js --fix`, then `node tools/check.js --play` |
 | Tune light by hand | open the game with `?dev` on the end of the address |
 
@@ -35,6 +38,8 @@ Run the studio with no arguments for the full list of words. Add a line to `tool
 
 ## House rules
 
+- The gun is timed by the clock, not by frames: `fire(late)` in `js/game.js` and `gun()` in `js/audio.js`. Run `perf.js gun` after touching either, or the frame loop.
+- Something big and near should be drawn early, so what is behind it costs nothing. Use `G.ORDER` or `G.drawFirst` in `js/util.js`.
 - When a file in `tex/` or `models/` changes, run `node tools/check.js --fix`, or the loading bar will be wrong.
 - Every material goes through `G.mat(material, hook)`, which adds the shared light and haze. Colours are linear and brighter than 1 until the last pass.
 - Phones matter: keep the `touch` and low power paths working.

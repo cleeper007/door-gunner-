@@ -16,7 +16,7 @@
   const PEEK = [4.5, 7.5, 9.3, CUT + .1, 17.5, 21.5, 25.5]; // moments drawn once behind the black title, so no shader or mesh loads mid-shot
 
   G.makeIntro = ({ scene, camera, heli, rig, eye, done, A, shake }) => {
-    const ships = FORM.map(() => G.models.huey()), mine = G.models.crewed(), grp = new THREE.Group(); grp.add(mine, ...ships); grp.visible = false; scene.add(grp);
+    const ships = FORM.map(() => G.models.huey()), mine = G.models.crewed(), grp = new THREE.Group(); grp.add(mine, ...ships); grp.visible = false; scene.add(grp); G.drawFirst(mine);
     const rocket = G.models.rocket(); rocket.visible = false; scene.add(rocket);
     const char = m => { const c = m.clone(); c.color.set('#3a332c'); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }; let clean, burnt;
 
@@ -57,7 +57,7 @@
     const pose = dt => { flyMine(); hold.copy(heli.p); if (t < CUT) shotA(dt); else { others(); shot(dt); if (t < HIT) { slot(0, lead); place(ships[0], lead.x, lead.y, lead.z, 0, .02 * Math.sin(t), -.07); ships[0].userData.spin(t); } else if (t < CRASH) falling(dt); shotB(dt); } };
     const aboard = () => { if (camera.parent !== scene) { scene.add(camera); rig.visible = false; grp.visible = true; } };
 
-    let peek = 0; const I = { get active() { return live; }, get t() { return t; }, JOIN,
+    let peek = 0; const I = { get active() { return live; }, get t() { return t; }, get warming() { return live && peek <= PEEK.length; }, JOIN,
       start() { t = 0; peek = 0; live = true; told = {}; sh = 0; wreck = false; pillar = 0; document.body.classList.add('cine'); $('intro').hidden = false; $('intro').className = 'layer'; $('sub').style.opacity = 0; $('iYear').style.opacity = 0; $('skip').style.opacity = 0; black(1); clean = clean || ships[0].children[0].material; burnt = burnt || char(clean); for (const h of ships) for (const o of h.children) o.visible = true; ships[0].children[0].material = clean; ships.forEach(h => h.visible = true); mine.visible = true;
         heli.t = T0; heli.th = 0; heli.drop = heli.spin = 0; heli.C.set(-58, 0, 0); I.fly(.001); C0.copy(heli.C); P0.copy(heli.p); heli.far = 0; downP.set(-45, G.h(-45, 30), 30); fireP.set(-60, G.h(-60, 92) + 1.7, 92); t = HIT; flyMine(); hold.copy(heli.p); slot(0, hitP); t = 0; },
       fly: () => { }, // set by the game

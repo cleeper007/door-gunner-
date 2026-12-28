@@ -37,6 +37,19 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
 
 **Playtest bot.** It leads its targets, wobbles, takes time to notice people and minds the barrel. `--skill` goes from 0 (first go) to 1 (very good). It can see men through leaves, so read its numbers against each other rather than as what a person would score.
 
+## Perf: is the gun steady, and what makes a frame slow
+
+    node tools/perf.js gun                              rounds a minute, flashes and sound at nine frame rates. Fails if they differ
+    node tools/perf.js weigh --scene 1                  triangles and draw calls, by pass and by kind of thing
+    node tools/perf.js time --scene 1,4 --against main  how long a frame takes to draw, now and in another version
+    node tools/perf.js cpu                              time in each part of the game code
+    node tools/perf.js spikes                           every frame that stutters, and the function to blame
+    node tools/perf.js try "G.post.bloom=false"         would this help? Time the view, run the code, time it again
+
+`--scene` is a sortie from 1 to 5, `napalm`, or `film:SECONDS`. Run `time`, `cpu` and `try` with nothing else going on. Seconds here come from a processor pretending to be a graphics card, so only compare them with each other.
+
+**What was learned with it (2026).** Drawing is the slow part; the game code is under 2 ms a frame. What counts most is how many times each pixel is painted, so near things are drawn first and the sky last: `G.ORDER` in `js/util.js` holds the order, and it halved the drawing time. Trees, grass, bloom and the river gave nothing worth having when taken out. The mirror in the river draws its own coarse ground (layer 2, `js/land.js`). Shadow trees that cannot reach the view are skipped (`js/flora.js`). Sounds the game makes up itself must be built before play, never at first use: that was a 30 ms stutter.
+
 ## Preflight
 
     node tools/check.js            scripts that do not parse, missing files, unused files, a wrong loading bar
