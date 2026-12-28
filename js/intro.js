@@ -11,7 +11,7 @@
   // smooth path through timed keys: [t, ...values]
   const path = (K, t, out) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], s = clamp((t - a[0]) / h), tan = (j, c) => { const p = K[Math.max(0, j - 1)], n = K[Math.min(K.length - 1, j + 1)]; return (n[c] - p[c]) / (n[0] - p[0]); }; for (let c = 1; c < 4; c++) out[c - 1] = herm(a[c], tan(i, c) * h, b[c], tan(i + 1, c) * h, s); return out; };
   // camera for the air shot, relative to our own ship: ahead, up, right
-  const CAM = [[CUT, -31, 4.4, -16], [HIT, -26, 3.4, -12.5], [CRASH, -22, 4.2, -9.5], [20.9, -16, 5.2, .5], [22.3, -4.5, 3.0, 8.6], [23.6, 2.4, 1.15, 6.7], [24.8, 1.2, .66, 3.1], [25.6, -.1, .46, 1.05], [JOIN - .15, -.62, .41, -.30], [JOIN + .4, -.62, .39, -.1]];
+  const CAM = [[CUT, -31, 4.4, -16], [HIT, -26, 3.4, -12.5], [CRASH, -22, 4.2, -9.5], [20.9, -16, 5.2, .5], [22.3, -4.5, 3.0, 8.6], [23.6, 2.4, 1.15, 6.7], [24.8, 1.45, .62, 3.0], [25.4, .85, .48, 1.05], [25.95, .02, .43, -.02], [JOIN, -.50, .41, -.50], [JOIN + .4, -.62, .40, -.58]];
 
   const PEEK = [4.5, 7.5, 9.3, CUT + .1, 17.5, 21.5, 25.5]; // moments drawn once behind the black title, so no shader or mesh loads mid-shot
 
@@ -42,12 +42,12 @@
     // where the river camera points: easy on the pan, and averaged over a moment either side so it swings under the ships instead of whipping round
     const aimA = (t, o) => { const z = 25 * (9.3 - t), x = -11, w = smooth(3.7, 7, t); let az = Math.atan2(z, x); if (az < 0) az += 2 * PI; o.yaw = lerp(-.32 + .05 * t, az, w); o.pit = lerp(.012, Math.atan2(22.6, Math.hypot(x, z)) * .90 + .02, smooth(4.7, 7.3, t)); return o; }, tmp = {}, aimed = {};
     const softA = t => { let y = 0, p = 0, n = 0; for (let i = -10; i <= 10; i++) { const w = 1 + Math.cos(i / 11 * PI); aimA(t + i * .15, tmp); y += tmp.yaw * w; p += tmp.pit * w; n += w; } aimed.yaw = y / n; aimed.pit = p / n; return aimed; };
-    const shotA = dt => { // on the water: across the river, round to meet them, then follow them into the sun
+    const shotA = dt => { mine.userData.cabin.visible = false; // on the water: across the river, round to meet them, then follow them into the sun
       const cz = 104, cx = G.river(cz) - 2, z = cz + 25 * (9.3 - t); cen.set(cx - 11, 25, z);
       ships.forEach((h, i) => { const f = FORM[i].o, x = cen.x + f[2] * .72 + 2, y = 24 + f[1] * .8 + .5 * Math.sin(t * 1.1 + i * 3), hz = z - (f[0] - 32) * .85; place(h, x, y, hz, .02 * Math.sin(t * .7 + i), .05 * Math.sin(t * .8 + i * 2), -.08); h.userData.spin(t + i); }); place(mine, cen.x + 4, 23, z + 27, 0, .03 * Math.sin(t), -.08); mine.userData.spin(t);
       if (t < CUT) for (const h of [mine, ...ships]) if (Math.abs(h.position.z - cz) < 60 && Math.random() < dt * 7) { const x = h.position.x + rand(-7, 7), zz = h.position.z + rand(-6, 6); if (G.h(x, zz) < 0) { G.ripple && G.ripple(x, zz, 0, 1.2); G.emit({ p: { x, y: .3, z: zz }, v: { x: rand(-4, 4), y: .6, z: rand(-6, 2) }, s0: .8, s1: 4, life: 1.6, c0: '#e6dcc4', a: .13, drag: 1 }); } }
       const { yaw, pit } = softA(t); camera.position.set(cx + .3 * Math.sin(t * .5), 2.4 + .08 * Math.sin(t * .9), cz - (t - UP) * .5); look.set(Math.cos(yaw) * Math.cos(pit), Math.sin(pit), Math.sin(yaw) * Math.cos(pit)).add(camera.position); camera.fov = lerp(38, 60, smooth(5.6, 8.8, t) * (1 - .45 * smooth(9, 11, t))); camera.lookAt(look); G.focusLight(cx, cz); const near = Math.abs(9.3 - t); A.rotor(clamp(1.05 - near * .17, .1, 1.0), t < 9.3 ? 1.04 : .95); sh = Math.max(sh, .20 * smooth(1.25, 0, near)); };
-    const shotB = dt => { path(CAM, t, arr); const roll = smooth(22.6, 24.4, t); // keep level until the camera is nearly aboard, then ride with the airframe
+    const shotB = dt => { mine.userData.cabin.visible = t > 19; path(CAM, t, arr); const roll = smooth(22.6, 24.4, t); // keep level until the camera is nearly aboard, then ride with the airframe
       a.set(arr[0], arr[1], arr[2]); c.copy(a).applyQuaternion(mine.quaternion); a.applyQuaternion(q.setFromAxisAngle(b.set(0, 1, 0), PI / 2)).lerp(c, roll).add(mine.position); eye(b, q2); camera.position.copy(a);
       // where it looks: the formation, the tree line and lead together, lead all the way down, then out of the door
       look.set(heli.p.x - 6, 27.5, heli.p.z - 38); a.copy(lead).lerp(fireP, .20); a.y += 2; look.lerp(a, smooth(12.8, 14.5, t)); look.lerp(c.copy(lead).setY(lead.y * .8 + 4), smooth(15.2, 16.1, t)); if (t > CRASH) look.lerp(c.copy(downP).setY(downP.y + 13), smooth(CRASH, 20.6, t)); look.lerp(c.copy(HEAD).applyMatrix4(mine.matrixWorld), smooth(20.4, 22.6, t) * .85); m4.lookAt(camera.position, look, a.set(0, 1, 0)); camera.quaternion.setFromRotationMatrix(m4).slerp(q2, smooth(23.8, JOIN - .4, t));

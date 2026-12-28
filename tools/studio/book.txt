@@ -3,5 +3,5 @@
 # After adding one:  node tools/studio/studio.js look --save
 free:dusk,cam:dusk_ridge:-60/25/60/-150/40/160/45,cam:dusk_paddies:20/-14/30/60/0/-20/55,free:haze,cam:haze_river:-20/28/20/-60/0/60/54,cam:haze_trees:10/-6/10/50/8/50/50,free:monsoon,cam:monsoon_valley:-60/25/60/60/10/-60/55,free:night,cam:night_valley:-20/28/20/-60/0/60/54,free:dawn,cam:dawn_ridge:-60/25/60/-150/40/160/45
 sortie:1,skip:1,shot:sortie1,boom:water:60,boom:air:45,skip:.35,shot:sortie1_burst,sortie:2,skip:1,shot:sortie2,sortie:3,skip:1,shot:sortie3
-sortie:4,skip:1,shot:sortie4,sortie:5,skip:1,shot:sortie5
-intro,at:7.5:film_fleet,at:12.5:film_valley,at:16.4:film_hit,at:21:film_wreck
+sortie:4,skip:1,shot:sortie4,aim:cabin_night:-1.2/.2,sortie:5,skip:1,shot:sortie5,sortie:1,skip:1,aim:cabin_aft:1.1/-.35,aim:cabin_front:-1.2/0
+intro,at:7.5:film_fleet,at:12.5:film_valley,at:16.4:film_hit,at:21:film_wreck,at:25.2:film_aboard

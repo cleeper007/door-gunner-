@@ -51,12 +51,14 @@
   const kit = k => mats['k_' + k] || (() => { const arms = k === 'arms', m = new THREE.MeshStandardMaterial({ map: G.tex[k + '_c'], aoMap: G.tex[k + '_r'], roughnessMap: G.tex[k + '_r'], metalnessMap: G.tex[k + '_r'], normalMap: G.tex[k + '_n'] || null, roughness: 1, metalness: 1, color: arms ? new THREE.Color(1, .86, .62) : 0xffffff, side: arms ? THREE.DoubleSide : THREE.FrontSide }); return mats['k_' + k] = G.mat(m); })();
   const part_ = (g, keep) => { const I = g.index.array, o = new THREE.BufferGeometry(), J = []; for (let t = 0; t < I.length; t += 3) if (keep(t / 3, I[t], I[t + 1], I[t + 2])) J.push(I[t], I[t + 1], I[t + 2]); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(J); o.boundingSphere = g.boundingSphere; return o; };
   let bare, hands, mount, rounds, cords;
+  // the plain boxes that stood in for a cabin inside the airframe: gone here, since the camera flies through the real one (tools/cabin)
+  const STAND = [...[6248, 6464, 6896, 6788, 7220, 6572, 7004, 6140, 6356, 7436, 7692, 7948, 7328, 7584, 7840, 6680, 7112, 9552, 11332, 11764, 9660, 11440, 9768, 11548, 11656].map(a => [a, 108]), ...[7544, 7564, 7800, 7820, 8056, 8076].map(a => [a, 20])];
   G.models.crewed = () => { const h = G.models.huey(), X = -.62;
-    if (!bare) { const dead = new Uint8Array(G.sculpt.huey.index.count / 3); for (const [a, n] of G.crewDrop) dead.fill(1, a, a + n); bare = part_(G.sculpt.huey, t => !dead[t]); const z = G.sculpt.arms.attributes.position; hands = part_(G.sculpt.arms, (t, a, b, c) => Math.max(z.getZ(a), z.getZ(b), z.getZ(c)) < .425);
+    if (!bare) { const dead = new Uint8Array(G.sculpt.huey.index.count / 3); for (const [a, n] of [...G.crewDrop, ...STAND]) dead.fill(1, a, a + n); bare = part_(G.sculpt.huey, t => !dead[t]); const z = G.sculpt.arms.attributes.position; hands = part_(G.sculpt.arms, (t, a, b, c) => Math.max(z.getZ(a), z.getZ(b), z.getZ(c)) < .425);
       const B = new G.Builder(), al = '#3f403a', od = '#303420', z0 = -1.59; // pintle post, its arm back to the sill, and a canvas seat on tubes
       B.cyl(.019, .019, .40, 12, { at: [X, -.53, z0], color: '#1d1e1c' }); B.cyl(.030, .030, .07, 14, { at: [X, -.715, z0], color: od }); for (const s of [-1, 1]) { B.tube([[X + s * .02, -.72, z0], [X + s * .10, -.76, -1.40], [X + s * .17, -.80, -1.17]], .016, { color: od }, 8, 8); B.rbox(.09, .012, .09, .003, { at: [X + s * .17, -.812, -1.16], color: od }); } B.tube([[X, -.56, z0], [X, -.70, -1.36], [X, -.80, -1.18]], .011, { color: od }, 8, 8);
       B.rbox(.45, .034, .44, .016, { at: [X, -.428, -.52], color: '#2c2f1d', shade: p => .75 + .4 * noise(p.x * 26, p.z * 26) }); for (const s of [-1, 1]) { B.cyl(.013, .013, .50, 10, { at: [X + s * .235, -.43, -.52], rot: [PI / 2, 0, 0], color: al }); for (const q of [-.30, -.74]) B.cyl(.012, .012, .40, 10, { at: [X + s * .235, -.63, q], color: al }); } mount = B.build();
-      const ink = '#121312', aft = -1.213; // helmet cord: a straight lead, a coil that sags, and a plug in the intercom box on the bulkhead (z mirrored for the right-hand man)
+      const ink = '#121312', aft = -1.30; // helmet cord: a straight lead, a coil that sags, and a plug in the intercom box on the bulkhead (z mirrored for the right-hand man)
       cords = [-1, 1].map(q => { const C = new G.Builder(), at = (x, y, z) => new THREE.Vector3(x, y, z * q), c = new THREE.CatmullRomCurve3([at(-.700, .340, -.700), at(-.735, .285, -.615), at(-.815, .185, -.545), at(-.95, .145, -.525), at(-1.09, .235, -.535), at(aft + .032, .385, -.54)]), pts = [], n = 620, a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
         for (let i = 0; i <= n; i++) { const u = i / n; c.getPointAt(u, a); c.getTangentAt(u, t); b.crossVectors(t, up).normalize(); const w = .0105 * smooth(.20, .27, u) * (1 - smooth(.86, .93, u)), k = (u - .2) * 52 * PI * 2, e = new THREE.Vector3().crossVectors(t, b); pts.push([a.x + (b.x * Math.cos(k) + e.x * Math.sin(k)) * w, a.y + (b.y * Math.cos(k) + e.y * Math.sin(k)) * w, a.z + (b.z * Math.cos(k) + e.z * Math.sin(k)) * w]); }
         C.tube(pts, .0031, { color: ink }, 620, 5); C.rbox(.050, .105, .085, .006, { at: [aft + .012, .445, .54 * q], color: '#2b2d28' }); C.cyl(.010, .012, .032, 12, { at: [aft + .032, .388, .54 * q], color: '#0d0e0d' }); for (const z of [-.022, .022]) C.cyl(.010, .010, .016, 14, { at: [aft + .042, .462, .54 * q + z], rot: [0, 0, PI / 2], color: '#0c0c0c' }); return C.build(); });
@@ -65,7 +67,7 @@
     const man = (turn, nod, gun) => { const g = new THREE.Group(), hd = new THREE.Group(), m = mesh(G.sculpt.crew_head, kit('crew_head')); g.add(mesh(G.sculpt.crew_body, kit('crew_body'))); m.position.set(-NECK[0], -NECK[1], -NECK[2]); hd.position.set(...NECK); hd.rotation.set(nod, turn, 0, 'YXZ'); hd.add(m); g.add(hd); g.userData.head = hd;
       if (gun) { const w = new THREE.Group(); w.position.set(X, 0, -1.59); const b = new THREE.InstancedMesh(G.sculpt.round, kit('round'), rounds.count); b.instanceMatrix.copy(rounds.instanceMatrix); w.add(mesh(G.sculpt.gun, kit('gun')), mesh(hands, kit('arms')), b); g.add(w, mesh(mount, lam())); } crew.add(g); return g; };
     crew.userData.left = man(0, 0, true); const r = crew.userData.right = man(-.38, -.05, true); r.rotation.y = PI; r.position.x = 2 * X;
-    for (const c of cords) crew.add(mesh(c, lam()));
+    for (const c of cords) crew.add(mesh(c, lam())); h.add(h.userData.cabin = G.models.cabinFor());
     for (const s of [-1, 1]) { const p = man(s * .12, .04, false); p.rotation.y = -PI / 2; p.position.set(1.66 - .80, -.02, s * .52 - X); } // nose-forward, behind their armoured seats
     return h; };
   const discT = () => mats.discT || (mats.discT = G.canvas(256, 256, (c, w) => { const g = c.createRadialGradient(128, 128, 8, 128, 128, 127); g.addColorStop(0, 'rgba(20,20,16,.5)'); g.addColorStop(.2, 'rgba(24,24,20,.22)'); g.addColorStop(.9, 'rgba(30,30,24,.17)'); g.addColorStop(.93, 'rgba(60,54,36,.13)'); g.addColorStop(.99, 'rgba(60,54,36,.06)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }));
@@ -75,7 +77,7 @@
 
   // ---------- door frame seen from the gunner's seat (camera near origin, looking out along -Z, nose toward +X) ----------
   // baked parts (tools/bl): colour, AO/roughness/metal and normals come from the bake. Sunlight only gets in through the open door
-  const doorLit = s => { s.uniforms.uRigInv = G.U.uRigInv; s.uniforms.uSunR = G.U.uSunR; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uRigInv;varying vec3 vRig;').replace('#include <project_vertex>', `#include <project_vertex>
+  const doorLit = s => { G.cabUni(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uRigInv;varying vec3 vRig;').replace('#include <project_vertex>', `#include <project_vertex>
     {vec4 rp=vec4(transformed,1.);
     #ifdef USE_INSTANCING
     rp=instanceMatrix*rp;
@@ -83,9 +85,8 @@
     vRig=(uRigInv*modelMatrix*rp).xyz;}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
     varying vec3 vRig;uniform vec3 uSunR;
-    float boxIn(vec2 p,vec2 a,vec2 b,float r){vec2 q=smoothstep(a-r,a+r,p)*(1.-smoothstep(b-r,b+r,p));return q.x*q.y;}
-    float doorSun(vec3 p){float t=(-.93-p.z)/uSunR.z;vec3 q=p+uSunR*t;float r=.006+.012*abs(t);if(p.z>-.93)return uSunR.z<-.01?boxIn(q.xy,vec2(-1.22,-1.18),vec2(1.16,.65),r):0.;return uSunR.z<=0.?1.:1.-boxIn(q.xy,vec2(-4.,-1.35),vec2(4.,.95),r);}`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=doorSun(vRig);'))
+    ${G.CABSUN}`)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=cabSun(vRig,normalize(cross(dFdx(vRig),dFdy(vRig))),uSunR);'))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(!(dot(normal,normal)>.25))normal=normalize(vNormal);if(dot(normal,normalize(vViewPosition))<-.2)normal=-normal;')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(5.));if(!(reflectedLight.directSpecular.r>=0.))reflectedLight.directSpecular=vec3(0.);if(!(reflectedLight.indirectSpecular.r>=0.))reflectedLight.indirectSpecular=vec3(0.);
@@ -95,7 +96,7 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
 #endif
 }`)
       .replace('#include <opaque_fragment>', 'if(!(dot(outgoingLight,vec3(1.))<60.))outgoingLight=diffuseColor.rgb*.25;outgoingLight=clamp(outgoingLight,0.,6.);\n#include <opaque_fragment>'); };
-  doorLit.key = 'door';
+  doorLit.key = 'door'; G.doorLit = doorLit;
   // the gun: worn steel should answer the sky, so bare metal reflects more than the paint and rubber beside it
   const gunLit = s => { doorLit(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb,vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb=position;vOn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb,vOn;float tn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.99,78.2)),dot(i+vec2(1,0),vec2(12.99,78.2)),dot(i+vec2(0,1),vec2(12.99,78.2)),dot(i+1.,vec2(12.99,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}').replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -117,8 +118,6 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
       c=mix(c,c*g*(1.-.55*min(cr,1.))*(1.-.50*sm)+l*vec3(.55,.50,.40)*sm*st*.55,fz);diffuseColor.rgb=c;}`); }; armsLit.key = 'doorarms';
   const baked = (k, o = {}) => mats['b_' + k] || (() => { const c = G.tex[k + '_c'], r = G.tex[k + '_r'], n = o.n ? G.tex[k + '_n'] : null; for (const t of [c, r, n]) if (t) t.channel = 0; r.wrapS = r.wrapT = c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; return mats['b_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: c, aoMap: r, roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1, normalMap: n, color: k === 'arms' ? new THREE.Color(1.0, .86, .62) : new THREE.Color(1, 1, 1), normalScale: new THREE.Vector2(o.n || 1, o.n || 1), envMapIntensity: o.env || 1, side: k === 'arms' ? THREE.DoubleSide : THREE.FrontSide }), k === 'gun' ? gunLit : k === 'arms' ? armsLit : doorLit); })();
   const part = (k, o) => { const m = new THREE.Mesh(G.sculpt[k], baked(k, o)); m.frustumCulled = false; return m; };
-  G.models.cabin = () => { const g = new THREE.Group(); g.add(part('cabin'));
-    const rotor = G.models.blades(7.2, .36, .42);  rotor.position.set(-.3, 1.75, 1.2); g.add(rotor); g.userData.rotor = rotor; return g; };
 
   // ---------- the door gun on its mount (origin at the pintle pivot, barrel along -Z) ----------
   // the lid of the ammunition box, thrown open: a pressed tray with a folded rim, a rubber seal, a stiffening panel and its hinge. The baked gun came with a bare sheet, which is taken out here
