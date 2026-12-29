@@ -43,7 +43,7 @@
         vec3 d=vW-cameraPosition;float l=length(d);d/=l;vec3 c;float a,add=fb?0.:vR.y;vec3 fl=uFlC*uFl.w/(1.+dot(vW-uFl.xyz,vW-uFl.xyz)*.012)+vFP;
         if(K>1.5&&K<2.5){float r=length(vU-.5)*2.;a=pow(max(1.-r,0.),2.2)*vC.a;if(a<.003)discard;/* clods and drops are only as bright as the light on them */c=add>.5?vC.rgb:vC.rgb*min(uAmbL+uSunL*.6+fl,vec3(1.));}
         else if(K>5.5&&K<6.5){/* an enemy muzzle flash: a hot heart, forked tongues and a small glow */vec2 p=(vU-.5)*2.;float r=length(p),g=atan(p.y,p.x)+vR.x*3.,k=max(1.-r,0.),st=pow(abs(cos(g*2.)),14.)+.6*pow(abs(cos(g*2.5+vR.w)),30.);a=(exp(-r*r*22.)*1.5+st*pow(k,1.3)*1.1+k*k*k*.45)*vC.a;if(a<.004)discard;c=vC.rgb*mix(vec3(1.,.55,.20),vec3(1.,.95,.75),exp(-r*r*16.));}
-        else if(K>6.5){/* a ring spreading on the water */float r=length(vU-.5)*2.;a=(smoothstep(.55,.82,r)*(1.-smoothstep(.84,1.,r))+.4*smoothstep(.2,.36,r)*(1.-smoothstep(.36,.52,r)))*vC.a;if(a<.004)discard;c=vC.rgb*(uAmbL*1.2+uSunL*.7+fl);}
+        else if(K>6.5){/* a ring spreading on the water, uneven and soft edged */vec2 p=(vU-.5)*2.;float n=n2(p*3.+vR.x*40.),r=length(p)+(n-.5)*.16;a=smoothstep(.45,.80,r)*(1.-smoothstep(.80,1.,r))*smoothstep(.15,.75,n2(p*1.7+vR.x*17.))*vC.a;if(a<.004)discard;c=vC.rgb*(uAmbL*1.2+uSunL*.7+fl);}
         else if(fb){bool lp=K>3.5&&K<4.5,dirt=K>2.5&&K<3.5;float m=vF.y,k0=floor(vF.x+.5);vec2 o=vec2(.5,0.),U=vU;float soot=0.,big=dirt||lp?0.:smoothstep(4.,16.,vS),dt=.5;if(big>0.){vec2 q=vec2(vU.x*vS,vU.y*vS*vH-uTime*2.2)+vR.x*40.+(vR.y>.5?71.:0.);float a1=n2(q*.55),a2=n2(q*.55+37.),b1=n2(q*1.3+a1*2.),b2=n2(q*1.3+19.),c1=n2(q*3.1+b1*2.5);U+=(vec2(a1,a2)-.5+(vec2(b1,b2)-.5)*.6)*min((K>4.5?.9:1.7)/vS,.07)*vec2(1.,1./vH)*big*smoothstep(0.,.08,vU.y);dt=mix(.5,b1*.40+c1*.24+a2*.36,big);soot=(K>4.5?.45:1.)*big*smoothstep(.30,.62,n2(q*.17+5.)*.62+a1*.38)*smoothstep(.02,.42,U.y*.55+vR.w*.9-(K<1.5?.34:.12));}float bx=vU.x*2.-1.;
           // seen from above a burning patch has a ragged, rounded front edge, not a ruled line
           if(lp){float e=n2(vec2(vU.x*3.3+vR.x*90.,vS));U.y-=clamp(-d.y*.95,.03,.7)*(.13*bx*bx+.48*e*e+.16*n2(vec2(vU.x*9.+vR.x*50.,vS*3.)));}
@@ -73,7 +73,7 @@
     // the gun lights up what is round its muzzle, but never by taking the lamp of an explosion or the one kept for fires.
     // It stays at full for exactly as long as the flash is on screen (updateFx is told), or it has faded before it is ever drawn
     const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    G.muzzleLight = p => { for (const j of [li, (li + 2) % 3]) { const o = lights[j]; if (o.t > 0 && !o.gun) continue; o.gun = true; o.l.position.set(p.x, p.y, p.z); o.l.color.set(0xffa050); o.t = o.T = .05; o.i = (3.5 + 4 * U.uStars.value) * rand(.8, 1.2) * (calm ? .5 : 1); return; } };
+    G.muzzleLight = p => { for (const j of [li, (li + 2) % 3]) { const o = lights[j]; if (o.t > 0 && !o.gun) continue; o.gun = true; o.l.position.set(p.x, p.y, p.z); o.l.color.set(0xffa050); o.t = o.T = .05; o.i = (1.8 + 2 * U.uStars.value) * rand(.8, 1.2) * (calm ? .5 : 1); return; } };
     // at night a man who fires shows up in his own flash, when there is a lamp to spare
     G.foeLight = p => { for (const j of [li, (li + 2) % 3]) { const o = lights[j]; if (o.t > 0) continue; o.gun = false; o.l.position.set(p.x, p.y, p.z); o.l.color.set(0xffa050); o.t = o.T = .1; o.i = 28; return; } };
     // illumination flares that hang over the valley on night sorties
@@ -109,7 +109,7 @@
       emit({ p: vec(x, y + .12 * k, z), v: vec(0, .5 * k, 0), s0: .6 * k, s1: rand(1.5, 2) * k, life: rand(.45, .7), c0: '#9d9c86', a: .4, drag: 1 });
       for (let i = 0, n = low ? 2 : 4; i < n; i++) emit({ kind: 2, p: vec(x, y + .2, z), v: vec(rand(-1.8, 1.8) * k, rand(3.5, 7.5) * Math.sqrt(k), rand(-1.8, 1.8) * k), s0: rand(.09, .17) * Math.sqrt(k), s1: .07, life: rand(.4, .75), c0: '#b4b4a2', a: .85, drag: .4, grav: -19 });
       G.ripple(x, z, y, k); };
-    G.ripple = (x, z, y = 0, k = 1) => emit({ kind: 7, p: vec(x, y + .05, z), s0: .5 * k, s1: 3.8 * k, life: .75 + .35 * Math.min(k, 2.5), c0: '#c0c2b0', a: .5, spin: 0, rise: .01 });
+    G.ripple = (x, z, y = 0, k = 1) => emit({ kind: 7, p: vec(x, y + .05, z), s0: .6 * k, s1: 4.6 * k, life: .75 + .35 * Math.min(k, 2.5), c0: '#aaac98', a: .42, spin: 0, rise: .01 });
     G.hitGround = (x, z, k = 1) => { const h = G.h(x, z); if (h < .05) G.splash(x, z, k); else if (G.wetAt(x, z)) G.splash(x, z, k * .85, h, '#857b69'); else G.dust(x, h, z, k * .9); };
     // a round into a man: a short dark mist thrown on past him, grit and lint off his clothes
     G.hitMan = (x, y, z, dx, dy, dz) => { const at = vec(x, y, z); for (let i = 0; i < 4; i++) { const f = rand(1.5, 6.5); emit({ p: at, v: vec(dx * f + rand(-.9, .9), dy * f * .4 + rand(-.2, 1.4), dz * f + rand(-.9, .9)), s0: .3, s1: rand(.8, 1.3), life: rand(.25, .5), c0: '#3a0e09', a: .65, drag: 4, grav: -2 }); }
