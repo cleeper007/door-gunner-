@@ -2,7 +2,9 @@
 {
   const { clamp, lerp, smooth, noise, fbm } = G, V3 = THREE.Vector3;
   G.prepFlora = async () => { // colour + alpha merged into one texture
-    G.foluv = JSON.parse(await G.blobs['fol'].text()); const [c, a] = await Promise.all([G.pixels('fol_c'), G.pixels('fol_a')]), d = new Uint8Array(c.data.buffer); for (let i = 0; i < d.length; i += 4) d[i + 3] = a.data[i];
+    G.foluv = JSON.parse(await G.blobs['fol'].text()); let [c, a] = await Promise.all([G.pixels('fol_c'), G.pixels('fol_a')]), d = new Uint8Array(c.data.buffer); for (let i = 0; i < d.length; i += 4) d[i + 3] = a.data[i];
+    // phones: half size, to match the leaf normals. The 4096x2048 in the leaf shader stays: it measures how far off a leaf is, not the sheet
+    if (matchMedia('(pointer:coarse)').matches) { const w = c.width * 4, W = c.width >> 1, H = c.height >> 1, e = new Uint8Array(W * H * 4); for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0, p = y * 2 * w + x * 8; k < 4; k++, p++) e[o++] = d[p] + d[p + 4] + d[p + w] + d[p + w + 4] + 2 >> 2; c = { width: W, height: H }; d = e; }
     const t = new THREE.DataTexture(d, c.width, c.height, THREE.RGBAFormat); t.flipY = true; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; G.tex.fol = t;
     // DataTexture ignores flipY on some drivers, so flip the rows here instead
     t.flipY = false; const w = c.width * 4, row = new Uint8Array(w), h = c.height; for (let j = 0; j < h >> 1; j++) { const p = j * w, q = (h - 1 - j) * w; row.set(d.subarray(p, p + w)); d.copyWithin(p, q, q + w); d.set(row, q); }
@@ -123,6 +125,8 @@
         for (const k of ORDER) { const s = sp[k]; if (!s.hs) { s.geo.computeBoundingBox(); const b = s.geo.boundingBox; s.cy = (b.max.y + Math.max(b.min.y, 0)) / 2; const rad = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z); s.hs = Math.max(rad, (b.max.y - Math.max(b.min.y, 0)) / 2) * 1.05; s.rad = rad; s.top = b.max.y; } msh.geometry = s.geo; cam.left = cam.bottom = -s.hs; cam.right = cam.top = s.hs; cam.updateProjectionMatrix();
           for (let a = 0; a < AZ; a++) { const f = a / AZ * Math.PI * 2, e = .13; cam.position.set(Math.sin(f) * Math.cos(e) * 80, s.cy + Math.sin(e) * 80, Math.cos(f) * Math.cos(e) * 80); cam.lookAt(0, s.cy, 0); rt.viewport.set(a * CELL, s.i * CELL, CELL, CELL); rt.scissor.set(a * CELL, s.i * CELL, CELL, CELL); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(sc, cam); } }
         rt.scissorTest = false; rt.viewport.set(0, 0, AW, AH); }
+      // the pictures stay, the depth buffers they were taken with do not
+      for (const rt of [rc, rn]) { renderer.setRenderTarget(rt); const gl = renderer.getContext(), P = renderer.properties.get(rt); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); gl.deleteRenderbuffer(P.__webglDepthbuffer); P.__webglDepthbuffer = undefined; rt.depthBuffer = false; }
       renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setClearColor(old, oa); }
     G.impostorRT = [rc, rn];
     const im = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.NoBlending, uniforms: Object.assign(Object.create(null), U, { tC: { value: rc.texture }, tN: { value: rn.texture } }),
