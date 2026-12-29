@@ -21,7 +21,7 @@
       .replace('#include <begin_vertex>', `vec3 fp=position;if(wz>.0){fp.z=sg*(cos(wa)*wi+cos(wa+wb)*wo);fp.y+=sin(wa)*wi+sin(wa+wb)*wo;}vec3 transformed=mix(fp,aS,iF.z);vPale=iF.w;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPale;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vPale*mix(vec3(.62,.50,.40),vec3(1.),smoothstep(.1,.5,vPale));'); }; hook.key = 'birds';
 
-  let mesh = null, F = null, birds = [], T = 0; const BIG = 1.5, M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), sc = new V3(), t = new V3();
+  let mesh = null, F = null, birds = [], T = 0; const BIG = 1.35, M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), sc = new V3(), t = new V3();
   // a wet field with open sky over it
   const paddy = (cx, cz, r0, r1) => { for (let i = 0; i < 160; i++) { const a = rand(2 * PI), r = rand(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, p = G.plot(x, z); if (Math.hypot(x, z) < 175 && p && p.kind < 2 && p.edge > 1.6 && G.wetAt(x, z) && G.cover(x, z) < .15) return [x, z]; } return null; };
   G.makeBirds = (scene, low) => { const flocks = low ? 3 : 6, n = flocks * 7 + 9 + 4; mesh = new THREE.InstancedMesh(shape(), G.mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), hook), n); F = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); F.setUsage(THREE.DynamicDrawUsage); mesh.geometry.setAttribute('iF', F); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false; scene.add(mesh); mesh.userData.flocks = flocks; G.settleBirds(); };
