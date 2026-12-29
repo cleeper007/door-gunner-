@@ -2,12 +2,18 @@
 #   python3 bake.py [size 2048] [samples 96]        about eight minutes on four cores
 # The light is baked as shares, not as a picture, so that every mood can use it:
 #   cb_light  red: sky seen through the near door side, green: sky on the far side, blue: the ground outside. White means all of it.
-#   cb_edge   red: edges where paint wears off, green and blue: sun that has come in by the near or the far door and bounced
+#   cb_edge   red: edges where paint wears off, green and blue: sun that has come in by the near or the far door and bounced. Half size
 import sys, struct, time; from scene import *
 SIZE_, SPP = int(sys.argv[1]) if len(sys.argv) > 1 else 2048, int(sys.argv[2]) if len(sys.argv) > 2 else 96
 sc = fresh(SPP); import build; from build import PIVOT; OUT = HERE + '/../../'; t0 = time.time(); say = lambda *a: print('%5.0fs' % (time.time() - t0), *a, flush=True)
-# one mesh for the bake; tiny parts (rivets, studs) are lit from a single patch each instead of being unwrapped
-small = [float((P['V'].max(0) - P['V'].min(0)).max()) < .030 for P in PARTS]
+# one mesh for the bake; tiny parts (rivets, studs) are lit from a single patch each instead of being unwrapped.
+# So are wires, rings and handles: their faces are narrower than a texel, so most would get no light of their own and read as buried
+def width(P):
+    """how wide its faces are: nine tenths of the surface is on faces no wider than this"""
+    V = P['V']; T = np.array([(f[0], f[j], f[j + 1]) for f in P['F'] for j in range(1, len(f) - 1)]); a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    A = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2; L = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0); w = 2 * A / np.maximum(L, 1e-9); o = np.argsort(w); return float(w[o][min(len(o) - 1, np.searchsorted(np.cumsum(A[o]), .9 * A.sum()))])
+wire = [float((P['V'].max(0) - P['V'].min(0)).max()) >= .030 and width(P) < .0055 for P in PARTS]
+small = [float((P['V'].max(0) - P['V'].min(0)).max()) < .030 or wire[i] for i, P in enumerate(PARTS)]
 def soup(keep):
     V, F, tint, who, corner, nr, n = [], [], [], [], [], [], 0
     for i, P in enumerate(PARTS):
@@ -47,18 +53,67 @@ q = N.new('ShaderNodeMath'); q.operation = 'SUBTRACT'; q.inputs[0].default_value
 edge, et = bake('EMIT'); print('medians', [np.round(np.percentile(a[a.sum(-1) > 0], (5, 50, 95), axis=0), 3).tolist() for a in (light, sun, edge)])
 # ---- clean up: smooth the grain without crossing from one island to another, then spread the colours past their edges ----
 import cv2; from PIL import Image; from scipy.ndimage import distance_transform_edt as edt
-msk = np.zeros((SIZE_, SIZE_), np.uint8); lab = np.zeros((SIZE_, SIZE_), np.int32)
 P2 = np.round(UV * SIZE_ * 16 - 8).astype(np.int32)
-for i in range(len(P2)): cv2.fillConvexPoly(msk, P2[i], 255, shift=4)
-ok = (msk > 0) & (light.sum(-1) >= 0)
+# which texels each triangle really owns: the ones whose middle it covers, since only those were baked. Everything else is filled from the nearest of these
+def texels(T):
+    p = T * SIZE_ - .5; lo = np.maximum(np.ceil(p.min(0) - 1e-4), 0).astype(int); hi = np.minimum(np.floor(p.max(0) + 1e-4), SIZE_ - 1).astype(int)
+    d = (p[1, 0] - p[0, 0]) * (p[2, 1] - p[0, 1]) - (p[2, 0] - p[0, 0]) * (p[1, 1] - p[0, 1])
+    if (hi < lo).any() or abs(d) < 1e-9: return np.empty((0, 2), int)
+    g = np.stack(np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)), -1).reshape(-1, 2); q = g - p[0]
+    u = (q[:, 0] * (p[2, 1] - p[0, 1]) - q[:, 1] * (p[2, 0] - p[0, 0])) / d; v = (q[:, 1] * (p[1, 0] - p[0, 0]) - q[:, 0] * (p[1, 1] - p[0, 1])) / d
+    return g[(u > -1e-4) & (v > -1e-4) & (u + v < 1 + 1e-4)]
+TX = [texels(t) for t in UV]; ok = np.zeros((SIZE_, SIZE_), bool)
+for t in TX: ok[t[:, 1], t[:, 0]] = True
 def clean(a, sig, gam):
     a = np.clip(a, 0, 1) ** (1 / gam); x = a.copy(); j = edt(~ok, return_distances=False, return_indices=True); x = x[j[0], j[1]].astype(np.float32); return np.where(ok[..., None], cv2.bilateralFilter(x, 7, sig, 2.2), x) if sig else x
-# a face is hidden when no texel on it saw any light at all
-from scipy.ndimage import maximum_filter; reach = maximum_filter(raw, 3); q = np.array([(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.45, .1, .45), (.1, .45, .45)]); uvq = np.clip((np.einsum('qk,tkc->tqc', q, UV) * SIZE_).astype(int), 0, SIZE_ - 1); dark = reach[uvq[..., 1], uvq[..., 0]].max(1) < 4e-4
-print('hidden faces dropped', int(dark.sum())); light = clean(light, .10, 2); edge = np.dstack([clean(edge * 2.2, 0, 1)[..., :1], clean(sun * 4, .10, 2)[..., :2]]); f = lambda a, g: np.clip(a, 0, 1) ** (1 / g); lt, et = f(lt, 2), np.dstack([f(et * 0, 1)[..., :1], f(st * 4, 2)[..., :2]])
-# the tiny parts: a 3 x 3 patch each, along the bottom
-tp = sorted(set(tw)); tw_ = np.array(tw); per = SIZE_ // 4; tuv = {}
-for k, i in enumerate(tp): x, y = (k % per) * 4, (k // per) * 4; assert y < 40; w = tw_ == i; light[y:y + 4, x:x + 4] = lt[w].reshape(-1, 3).mean(0); edge[y:y + 4, x:x + 4] = et[w].reshape(-1, 3).mean(0); tuv[i] = ((x + 2) / SIZE_, (y + 2) / SIZE_)
+# a face is hidden when the texels it owns saw no light at all. One too thin to own a texel is kept,
+# unless every face it touches is hidden. Whatever swings or comes and goes is kept whole, since what is hidden at rest may not be later
+from scipy.ndimage import maximum_filter; reach = maximum_filter(raw, 3); nb = len(bw)
+has = np.array([len(t) > 0 for t in TX]); lit = np.array([len(t) > 0 and reach[t[:, 1], t[:, 0]].max() >= 4e-4 for t in TX])
+loose = np.array([PARTS[i]['g'].startswith(('swing_', 'day_')) for i in bw]); corn = np.array([[PARTS[bw[t]]['F'][bc[t][0]][j] for j in bc[t][1:]] for t in range(nb)])
+touch = {}
+for t in range(nb):
+    for v in corn[t]: touch.setdefault((bw[t], v), []).append(t)
+dark = has & ~lit
+for t in np.nonzero(~has)[0]:
+    q = [u for v in corn[t] for u in touch[(bw[t], v)] if has[u]]; dark[t] = bool(q) and not lit[q].any()
+dark &= ~loose
+print('faces without a texel of their own', int((~has).sum()), ' hidden faces dropped', int(dark.sum()))
+light = clean(light, .10, 2); edge = np.dstack([clean(edge * 2.2, 0, 1)[..., :1], clean(sun * 4, .10, 2)[..., :2]]); f = lambda a, g: np.clip(a, 0, 1) ** (1 / g); lt, et = f(lt, 2), np.dstack([f(et * 0, 1)[..., :1], f(st * 4, 2)[..., :2]])
+# a sliver that is part of a bigger island has just been filled from its own neighbours. A whole island too thin for any texel has strangers next to it in the
+# atlas, so it is painted with the light of the nearest lit face of its part that faces much the same way
+root = list(range(nb))
+def top(t):
+    while root[t] != t: root[t] = root[root[t]]; t = root[t]
+    return t
+seen = {}
+for t in range(nb):
+    for c, v in enumerate(corn[t]):
+        u = seen.setdefault((bw[t], v, *np.round(UV[t][c] * SIZE_ * 4).astype(int)), t); root[top(t)] = top(u)
+grown = {top(t) for t in range(nb) if has[t]}; alone = [t for t in range(nb) if not dark[t] and top(t) not in grown]
+tv = np.array([PARTS[bw[t]]['V'][corn[t]] for t in range(nb)]); mid = tv.mean(1); fn = np.cross(tv[:, 1] - tv[:, 0], tv[:, 2] - tv[:, 0]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-14)
+from scipy.spatial import cKDTree; donor = {}
+for t in np.nonzero(lit)[0]: donor.setdefault(bw[t], []).append(t)
+donor = {i: (np.array(q), cKDTree(mid[q])) for i, q in donor.items()}; every = np.nonzero(lit)[0]; donor[None] = (every, cKDTree(mid[every]))
+m = np.zeros((SIZE_, SIZE_), np.uint8)
+for t in alone:
+    q, tree = donor.get(bw[t], donor[None]); d, k = tree.query(mid[t], min(8, len(q))); d, k = np.atleast_1d(d), np.atleast_1d(k); x = TX[q[k[np.argmin(d + .02 * (1 - fn[q[k]] @ fn[t]))]]]; x, y = x[np.argsort(raw[x[:, 1], x[:, 0]])][len(x) // 2]
+    lo = np.maximum(P2[t].min(0) // 16 - 2, 0); hi = np.minimum(P2[t].max(0) // 16 + 3, SIZE_); box = np.s_[lo[1]:hi[1], lo[0]:hi[0]]
+    m[box] = 0; cv2.fillConvexPoly(m, P2[t], 255, shift=4); w = (cv2.dilate(m[box], np.ones((3, 3), np.uint8)) > 0) & ~ok[box]; light[box][w] = light[y, x]; edge[box][w] = edge[y, x]
+print('slivers in islands of their own', len(alone))
+# the tiny parts: a 3 x 3 patch each, along the bottom. A long wire gets a row of them, so its light can change along it
+tp = sorted(set(tw)); tw_ = np.array(tw); tuv = {}; X = Y = 0
+for i in tp:
+    w = tw_ == i; V = np.array([PARTS[i]['V'][[PARTS[i]['F'][tc[t][0]][j] for j in tc[t][1:]]] for t in np.nonzero(w)[0]]).reshape(-1, 3); a, b = lt[w].reshape(-1, 3), et[w].reshape(-1, 3); n, s = 1, np.zeros(len(V))
+    if wire[i]:
+        ax = np.linalg.svd(V - V.mean(0), full_matrices=False)[2][0]; s = (V - V.mean(0)) @ ax; L = float(np.ptp(s)); s = (s - s.min()) / max(L, 1e-6); n = int(np.clip(round(L / .06) + 1, 1, 12))
+    bin_ = np.round(s * (n - 1)).astype(int); seen = (a.sum(-1) > .03) if wire[i] else np.ones(len(a), bool); seen = seen if seen.any() else ~seen
+    k = [j for j in range(n) if (seen & (bin_ == j)).any()]; va = np.array([a[seen & (bin_ == j)].mean(0) for j in k]); vb = np.array([b[seen & (bin_ == j)].mean(0) for j in k]); col = (np.arange(4 * n) + .5 - 2) / 4
+    if X + 4 * n > SIZE_: X, Y = 0, Y + 4
+    assert Y < 40, 'no room left for the tiny parts'
+    for c in range(3): light[Y:Y + 4, X:X + 4 * n, c] = np.interp(col, k, va[:, c]); edge[Y:Y + 4, X:X + 4 * n, c] = np.interp(col, k, vb[:, c])
+    tuv[i] = np.stack([(X + 2 + s * 4 * (n - 1)) / SIZE_, np.full(len(s), (Y + 2) / SIZE_)], -1).reshape(-1, 3, 2); X += 4 * n
+edge = cv2.resize(edge.astype(np.float32), (SIZE_ // 2, SIZE_ // 2), interpolation=cv2.INTER_AREA)     # wear and bounced sun are soft enough for half size
 for n, a, ql in (('light', light, 86), ('edge', edge, 80)): Image.fromarray((np.clip(a[::-1], 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}tex/cb_{n}.webp', quality=ql, method=6)
 # ---- pack ----
 rows = {}; head = []; blob = b''
@@ -88,7 +143,8 @@ for i, P in enumerate(PARTS):       # a sliver with no direction of its own borr
 for t in range(len(bw)): k, *c = bc[t]; dark[t] or tri(bw[t], k, c, UV[t])
 for i, P in enumerate(PARTS):
     if clear[i]: [tri(i, k, (0, j, j + 1), [(0, 0)] * 3) for k, f in enumerate(P['F']) for j in range(1, len(f) - 1)]
-for t in range(len(tw)): k, *c = tc[t]; tri(tw[t], k, c, [tuv[tw[t]]] * 3)
+at_ = {i: 0 for i in tp}
+for t in range(len(tw)): k, *c = tc[t]; i = tw[t]; tri(i, k, c, tuv[i][at_[i]]); at_[i] += 1
 def pad(b): return b + b'\0' * (-len(b) % 4)
 for g, (_, V, I) in rows.items():
     V, I = np.array(V, np.float64), np.array(I)

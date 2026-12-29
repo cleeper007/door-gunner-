@@ -2,6 +2,7 @@
 # Run: python3 decals.py ../../tex/cb_decal.webp
 import json, math, random, sys, io, os
 import numpy as np
+import photos
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H = 2048, 1792; S = Image.new('RGB', (W, H), (40, 42, 38)); where = {}; R = random.Random(1968); here = os.path.dirname(os.path.abspath(__file__))
 def woff(name):
@@ -26,7 +27,10 @@ def grain(im, k=10, spots=0, dark=.5, seed=1):
     a = np.asarray(im).astype(float); r = np.random.default_rng(seed); a += r.normal(0, k, a.shape[:2])[..., None]
     if spots:
         m = Image.new('L', im.size); d = ImageDraw.Draw(m)
-        for _ in range(spots): x, y, q = r.random() * im.width, r.random() * im.height, r.random() ** 2 * min(im.size) * .06 + .7; d.ellipse([x - q, y - q, x + q, y + q], fill=int(r.uniform(60, 230)))
+        for _ in range(spots):      # clots of small flecks, now and then a scuff: nothing wears off in neat circles
+            x, y, q = r.random() * im.width, r.random() * im.height, r.random() ** 2 * min(im.size) * .06 + .7; v = int(r.uniform(50, 200))
+            for _ in range(int(q) + 1): u, w, k = x + r.normal() * q * .7, y + r.normal() * q * .5, q * r.uniform(.15, .5) + .4; d.ellipse([u - k, w - k * .8, u + k, w + k * .8], fill=v)
+            if r.random() < .12: t = r.random() * 3.14; d.line([x, y, x + np.cos(t) * q * 5, y + np.sin(t) * q * 5], fill=v, width=1)
         m = np.asarray(m.filter(ImageFilter.GaussianBlur(.8))) / 255.; a *= (1 - dark * m)[..., None]
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
@@ -106,21 +110,13 @@ stencil('extin', 150, 190, (222, 216, 196), (60, 22, 16), [('FIRE', 'b', 42, .5,
 stencil('name', 360, 70, (62, 66, 46), (206, 203, 180), [('SP4  "COUGAR"  27', 'pen', 42, .5, .5)], 30)
 
 # ---------- things from home ----------
-def polaroid(name, draw, words):
-    q = new(250, 300, (226, 220, 200)); p = new(216, 206, (120, 150, 170)); draw(ImageDraw.Draw(p), p); p = grain(p.filter(ImageFilter.GaussianBlur(.9)), 7, 14, .25, len(todo)); a = np.asarray(p).astype(float); a = a * .82 + np.array([44, 34, 14]); q.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (17, 17)); text(ImageDraw.Draw(q), (125, 262), words, 'pen', 34, (40, 44, 84)); put(name, grain(q, 4, 12, .2, 3))
-def lake(d, p):
-    for y in range(206): t = y / 206; d.line([0, y, 216, y], fill=(int(236 - 90 * t), int(178 - 60 * t), int(120 + 10 * t)) if y < 96 else (int(150 - 60 * (t - .4)), int(120 - 40 * (t - .4)), int(110)))
-    d.ellipse([140, 60, 166, 86], fill=(255, 236, 170)); d.polygon([(0, 96), (0, 74), (40, 62), (86, 80), (130, 70), (180, 84), (216, 72), (216, 98), (0, 98)], fill=(44, 52, 40))
-    for i in range(16): y = 100 + i * 6; w = 4 + i * 1.8; d.line([152 - w + R.random() * 8, y, 152 + w, y], fill=(250, 214, 150), width=2)
-    d.polygon([(18, 206), (62, 120), (74, 120), (66, 206)], fill=(74, 54, 38)); [d.line([22 + i * 5, 200 - i * 9, 66, 200 - i * 9], fill=(48, 34, 24), width=1) for i in range(8)]
-    d.ellipse([92, 92, 108, 108], fill=(34, 26, 22)); d.polygon([(86, 158), (90, 110), (110, 110), (116, 158)], fill=(110, 40, 32)); d.rectangle([90, 156, 100, 196], fill=(38, 44, 66)); d.rectangle([104, 156, 114, 196], fill=(38, 44, 66)); d.line([112, 120, 150, 102], fill=(200, 160, 120), width=6); d.line([148, 104, 148, 118], fill=(40, 40, 40), width=1)
-    d.ellipse([139, 116, 158, 150], fill=(66, 84, 44)); d.ellipse([145, 118, 157, 148], fill=(190, 186, 140)); d.polygon([(142, 158), (149, 146), (156, 158)], fill=(66, 84, 44)); d.ellipse([147, 120, 151, 124], fill=(10, 10, 10))
-polaroid('bass', lake, "Dad's lake, '66")
-def couple(d, p):
-    for y in range(206): t = y / 206; d.line([0, y, 216, y], fill=(int(150 + 40 * t), int(178 + 14 * t), int(196 - 30 * t)))
-    d.rectangle([0, 128, 216, 206], fill=(92, 116, 58)); d.rectangle([16, 54, 134, 134], fill=(222, 216, 200)); d.polygon([(6, 58), (75, 20), (144, 58)], fill=(108, 62, 50)); d.rectangle([62, 88, 84, 134], fill=(74, 92, 116)); [d.rectangle([x, 74, x + 20, 100], fill=(90, 110, 124)) for x in (28, 100)]
-    d.ellipse([146, 72, 170, 100], fill=(96, 56, 34)); d.ellipse([149, 76, 167, 100], fill=(232, 192, 160)); d.polygon([(140, 160), (150, 102), (166, 102), (176, 160)], fill=(216, 188, 70)); d.rectangle([150, 160, 156, 192], fill=(226, 190, 160)); d.rectangle([161, 160, 167, 192], fill=(226, 190, 160)); d.ellipse([186, 158, 210, 178], fill=(150, 104, 58)); d.ellipse([200, 148, 214, 164], fill=(150, 104, 58))
-polaroid('home', couple, 'come home soon')
+def polaroid(name, shot, words):
+    q = new(250, 300, (226, 220, 200)); p = shot(432, 412).resize((216, 206), Image.LANCZOS); p = grain(p.filter(ImageFilter.GaussianBlur(.5)), 7, 14, .25, len(todo)); a = np.asarray(p).astype(float)
+    v = np.hypot(*np.mgrid[-1:1:206j, -1:1:216j]); a *= (1 - .16 * np.clip(v - .55, 0, 1))[..., None]      # corners fall off, colours have gone warm and the blacks have lifted
+    a = a * np.array([.84, .80, .72]) + np.array([42, 33, 22]); q.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (17, 17)); text(ImageDraw.Draw(q), (125, 262), words, 'pen', 34, (40, 44, 84)); put(name, grain(q, 4, 12, .2, 3))
+[R.random() for _ in range(16)]      # the old painted lake drew these, and the calendar's crosses still follow on from them
+polaroid('bass', photos.lake, "Dad's lake, '66")
+polaroid('home', photos.home, 'come home soon')
 q = new(260, 330, (232, 226, 206)); d = ImageDraw.Draw(q); d.rectangle([0, 0, 260, 66], fill=(156, 40, 30)); text(d, (130, 34), 'OCTOBER 1968', 's', 30, (240, 234, 214))
 for i in range(31):
     c, r = (i + 2) % 7, (i + 2) // 7; x, y = 8 + c * 35, 78 + r * 48; d.rectangle([x, y, x + 34, y + 46], outline=(120, 112, 96)); text(d, (x + 9, y + 11), str(i + 1), 'n', 16, (40, 36, 30))

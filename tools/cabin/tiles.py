@@ -77,8 +77,9 @@ w = noise(51, 60, 170, .4); cr = 1 - np.abs(w - .5) * 2; v = .62 + .25 * cr * (n
 out('crackle', c, .0024 * blur(cr, 1.5), .58 + .18 * dust - .14 * cr, 1.0, 512)
 
 # ---- bare aluminium and steel, 0.5 m, brushed along x
-br = noise(61, 4, 480, .25, .03, 1); v = .80 + .16 * (br - .5) + .14 * (noise(62, 1, 12, 1.1) - .5) + .10 * np.clip(lines(63, 260, .02, .2, 1), 0, 1); ox = step(.60, .92, noise(64, 3, 60, 1)); c = mix(g3(v), g3(v * .55, (1.05, .96, .84)), ox * .55)
-out('metal', c, .0007 * br + .0006 * blur(noise(65, 3, 30, 1), 3), .34 + .20 * (noise(66, 3, 60, .8) - .5) + .28 * ox, 1.0, 512)
+br = noise(61, 4, 480, .25, .03, 1); sc = np.clip(lines(63, 700, .02, .16, 1, 0, .25), 0, 1); nick = np.clip(lines(67, 1100, .003, .014, 2), 0, 1); v = .80 + .16 * (br - .5) + .07 * (noise(62, 1, 12, 1.1) - .5) + .17 * sc - .24 * nick     # scratched and nicked rather than blotched
+ox = step(.74, .92, noise(64, 24, 120, .6)) * step(.45, .85, noise(68, 2, 14, 1)); c = mix(g3(v), g3(v * .55, (1.05, .96, .84)), ox * .5)
+out('metal', c, .0007 * br + .0006 * blur(noise(65, 3, 30, 1), 3) - .0005 * blur(nick, .8), .34 + .12 * (noise(66, 3, 60, .8) - .5) + .24 * ox - .12 * sc + .14 * nick, 1.0, 512)
 
 # ---- oiled walnut, 0.3 m, grain along x
 wp = (noise(71, 1, 5, 1.4) - .5) * .06; gr = np.sin((Y + wp + .02 * np.sin(X * 6.283)) * 6.283 * 16 + noise(72, 1, 12, 1.2, .2, 1) * 7) * .5 + .5; por = step(.80, .97, noise(73, 20, 420, .2, .05, 1)); v = .55 + .30 * gr + .14 * (noise(74, 8, 200, .5, .1, 1) - .5); c = g3(v, (1, .92, .86)); c = mix(c, g3(v * .45), por * .6); c = mix(c, g3(v * .5), np.clip(lines(75, 40, .02, .12, 2), 0, 1) * .5)
