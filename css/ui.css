@@ -140,6 +140,8 @@ body.playing,body.cine{cursor:none}
   #card.over .margin{padding-bottom:calc(9vh + var(--b))}#card.over #cP{display:none}#tPause{right:calc(150px + var(--r));top:calc(16px + var(--t))}
 }
 /* the objects and the instruments keep their proportions on a bigger monitor; everything else is sized from the screen */
+/* laptops: a MacBook Air window is about 1470 by 830 */
+@media(min-width:1260px) and (min-height:680px) and (pointer:fine){.panel,#cL,.scale span,.tl,.tr,.bl,.br,#note,#skip{zoom:1.15}.panel .keys{grid-template-columns:auto 1fr auto 1fr;font-size:15px}}
 @media(min-width:1500px) and (min-height:800px){.panel,.form,#cL,.scale span,.tl,.tr,.bl,.br,#note,#skip{zoom:1.25}}
 @media(min-width:1780px) and (min-height:900px){.panel,.form,#cL,.scale span,.tl,.tr,.bl,.br,#note,#skip{zoom:1.42}}
 @media(min-width:2300px) and (min-height:1200px){.panel,.form,#cL,.scale span,.tl,.tr,.bl,.br,#note,#skip{zoom:1.9}}
