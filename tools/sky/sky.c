@@ -30,7 +30,7 @@ static float fbm2(float x,float y,int s,int o) { float p=0,a=.5; for(int i=0;i<o
 typedef struct { const char*n; V sun; float turb, E; float base, top, cov, sig, seed; float cir; V hz; float rag; float day; } Mood;
 static const Mood MM[] = {
   {"dusk",   {-.30f,.125f,-1}, 2.6f, 1, .95f, 2.7f, .40f, 46, 3.7f, .55f, {1,1,1}, .62f, 1},
-  {"haze",   {.55f,.62f,-.75f}, 3.4f, 1, .80f, 3.6f, .45f, 50, 11.3f, .30f, {1,1,1}, .58f, 1},
+  {"haze",   {.55f,.62f,-.75f}, 3.4f, 1, .80f, 3.6f, .45f, 50, 14.1f, .30f, {1,1,1}, .58f, 1},
   {"monsoon",{.4f,.7f,-.6f}, 4, 1, .5f, 2, 1, 40, 5, 0, {1,1,1}, .3f, 0},
   {"night",  {.35f,.42f,-.9f}, 2.2f, 1, .9f, 2.6f, .34f, 46, 21.9f, .45f, {1,1,1}, .62f, 1},
   {"dawn",   {.42f,.062f,-1}, 3.0f, 1, 1.1f, 2.6f, .42f, 44, 31.1f, .75f, {1,1,1}, .64f, 1} };

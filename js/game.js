@@ -4,7 +4,7 @@
   const touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SHAKE = calm ? .15 : 1;
   if (touch) { document.body.classList.add('touch'); $('touch').hidden = false; }
   $('cMap').querySelector('image').setAttribute('href', `img/map${touch ? '_s' : ''}.webp`); // phones get larger lettering
-  const FILES = 24633115; // bytes of textures and meshes, for the loading bar
+  const FILES = 25706453; // bytes of textures and meshes, for the loading bar
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('doorgunner.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('doorgunner.' + k, JSON.stringify(v)); } catch { } } };
 
   // ---------- sorties ----------

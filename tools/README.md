@@ -71,6 +71,7 @@ The songs were made smaller with `ffmpeg -i theme.mp3 -ac 1 -ar 22050 -b:a 64k` 
 | Folder | Makes | Needs |
 | --- | --- | --- |
 | `sky/` | `tex/sky_*.webp`: scattering, volumetric clouds, cirrus | a C compiler, Python with numpy and Pillow |
+| `land/` | `models/karst.bin`, `tex/gr_rock_*.webp`, `tex/gr_mud_*.webp`, `tex/gr_dirt_*.webp`: limestone towers, mud and red earth | its own README |
 | `smoke/` | `tex/smoke.webp`: four lit smoke puffs | a C compiler, Pillow |
 | `leaves/` | `tex/fol_*.webp` and `models/fol.json`: leaves, boughs, bark | Python with `bpy` and `opencv-python-headless` |
 | `fire/` | the explosion and fire sheets, `models/fx.json` | Python, see each file |
