@@ -141,11 +141,7 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
     g.userData.belt = (phase, wob) => { for (let i = 0; i < N; i++) { const t = clamp((i + 1 - phase % 1) * .0146 / len), p = curve.getPointAt(t), tn = curve.getTangentAt(t), id = Math.floor(phase) + i; const w = Math.sin(t * PI) * wob; p.y += w * Math.sin(i * 1.3 + phase * 6) * .007; p.z += Math.sin(id * 2.7) * .0012 + w * .006 * Math.sin(i * .8 + phase * 4); q.setFromAxisAngle(zz, Math.atan2(-tn.y, -tn.x)); q2.setFromAxisAngle(yy, Math.sin(id * 1.9) * .025); q.multiply(q2); mt.compose(p, q, one); belt.setMatrixAt(i, mt); } belt.instanceMatrix.needsUpdate = true; };
     g.userData.belt(0, 0); g.userData.hot = hot; g.userData.muzzle = new THREE.Vector3(0, .066, -.83); g.userData.eject = new THREE.Vector3(.045, .045, -.02); return g; };
 
-  // ---------- targets and scenery that breaks ----------
-  const pmat = G.propMat = () => mats.prop || (mats.prop = G.mat(new THREE.MeshLambertMaterial({ map: G.tex.props_c, side: THREE.DoubleSide })));
-  const prop = (k, sc, gr = new THREE.Group()) => { gr.add(mesh(G.sculpt['p_' + k], pmat())); gr.scale.setScalar(sc); return gr; };
-  G.models.drums = () => prop('drums', 1.4); G.models.crates = () => prop('crates', 1.36); G.models.sampan = () => prop('boat', 1.36);
-  G.models.aa = () => { const g = prop('pit', 1.42); g.add(mesh(G.sculpt.p_mount, pmat())); const gun = new THREE.Group(); gun.add(mesh(G.sculpt.p_dshk, pmat())); gun.position.y = 1.22; g.add(gun); g.userData.gun = gun; return g; };
+  // ---------- the jet, what it drops, and a rocket. What stands on the ground or floats is in js/camp.js ----------
   G.models.phantom = () => { const g = new THREE.Group(); g.add(mesh(G.sculpt.phantom, hull('phantom'))); for (const s of [-1, 1]) for (const [l, r, o] of [[4.2, .36, .35], [2.4, .24, .8]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateZ(PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.1, .7), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set(-6.6 - l / 2, -.14, s * 1.05); g.add(f); } g.scale.setScalar(1.15); return g; };
   let can = null; G.models.canister = () => { if (can) return mesh(can, lam(), false); const B = new G.Builder(); B.cap(.4, 2.2, { rot: [0, 0, PI / 2], color: '#c9ccc0' }, 4, 9); B.box(.5, .9, .05, { at: [-1.4, 0, 0], color: '#9ea192' }); return mesh(can = B.build(), lam(), false); };
   G.models.rocket = () => { // PG-7: fuze, ogive, back cone, thin motor tube, tail fins

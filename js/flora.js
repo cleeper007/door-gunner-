@@ -14,15 +14,15 @@
   vec3 grassLight(vec3 alb,vec3 n,vec3 L,vec3 V,vec3 sun,vec3 sky,vec3 gnd){float vs=pow(max(dot(-V,L),0.),4.);return alb*(sky*1.12+sun*(max(L.y,0.)*.9+.12))+alb*vec3(1.1,1.1,.6)*sun*vs*.45;}`;
   // near plants: textured cards lit as soft masses, with light coming through the leaves
   const LAND = 512, folMat = (sway, lod) => { const U = G.U, m = G.mat(new THREE.MeshLambertMaterial({ map: G.tex.fol, alphaTest: .42, vertexColors: true, side: THREE.DoubleSide, blending: THREE.NoBlending, alphaToCoverage: true }), s => {
-    s.uniforms.uSway = { value: sway }; s.uniforms.folN = { value: G.tex.fol_n }; s.uniforms.uSunL = U.uSunL; s.uniforms.uHemS = U.uHemS; s.uniforms.uHemG = U.uHemG; if (lod === 'grass') s.uniforms.uTint = U.uTint;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (lod === 'grass' ? 'uniform sampler2D uTint;varying vec3 vGT;\n' : '') + 'uniform float uTime,uSway;varying float vFd,vEdge,vBurn;' + G.BURNLIB).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uSway = { value: sway }; s.uniforms.folN = { value: G.tex.fol_n }; s.uniforms.uSunL = U.uSunL; s.uniforms.uHemS = U.uHemS; s.uniforms.uHemG = U.uHemG; if (lod !== 'tree') s.uniforms.uPits = U.uPits; if (lod === 'grass') s.uniforms.uTint = U.uTint;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (lod === 'grass' ? 'uniform sampler2D uTint;varying vec3 vGT;\n' : '') + (lod === 'tree' ? '' : 'uniform vec3 uPits[2];') + 'uniform float uTime,uSway;varying float vFd,vEdge,vBurn;' + G.BURNLIB).replace('#include <begin_vertex>', `#include <begin_vertex>
       vEdge=step(.748,uv.y);vBurn=0.;
       #ifdef USE_INSTANCING_COLOR
       if(uv.y<.2495&&((uv.x>.3752&&uv.x<.4998)||(uv.x>.7502&&uv.x<.8748)))vColor.rgb=color.rgb;
       #endif
       #ifdef USE_INSTANCING
       {vec3 o=instanceMatrix[3].xyz;${lod === 'grass' ? 'vGT=texture2D(uTint,o.xz/512.+.5).rgb;' : ''}float ph=o.x*.13+o.z*.17,k=uSway*max(position.y,0.);float gust=.55+.45*sin(uTime*.31+o.x*.021+o.z*.017);transformed.x+=k*gust*(sin(uTime*1.35+ph)+.35*sin(uTime*3.3+ph*2.+position.x*.8));transformed.z+=k*gust*(.7*cos(uTime*1.1+ph)+.3*sin(uTime*2.9+position.z));
-      vBurn=burnAt(o.xz,(fract(ph*3.7)-.5)*7.);${lod === 'tree' ? 'if(uv.y<.2495&&((uv.x>.3752&&uv.x<.4998)||(uv.x>.7502&&uv.x<.8748)))vBurn=-vBurn;' : 'transformed*=1.-.55*vBurn;'}float d=distance(o,cameraPosition);${lod === 'grass' ? 'vFd=1.;transformed*=smoothstep(128.,92.,d+fract(ph*7.3)*22.);' : lod === 'low' ? 'vFd=1.;transformed*=smoothstep(150.,125.,d+fract(ph*7.3)*12.);' : 'vFd=smoothstep(146.,134.,d);'}}
+      vBurn=burnAt(o.xz,(fract(ph*3.7)-.5)*7.);${lod === 'tree' ? 'if(uv.y<.2495&&((uv.x>.3752&&uv.x<.4998)||(uv.x>.7502&&uv.x<.8748)))vBurn=-vBurn;' : 'transformed*=(1.-.55*vBurn)*step(uPits[0].z,distance(o.xz,uPits[0].xy))*step(uPits[1].z,distance(o.xz,uPits[1].xy));'}float d=distance(o,cameraPosition);${lod === 'grass' ? 'vFd=1.;transformed*=smoothstep(128.,92.,d+fract(ph*7.3)*22.);' : lod === 'low' ? 'vFd=1.;transformed*=smoothstep(150.,125.,d+fract(ph*7.3)*12.);' : 'vFd=smoothstep(146.,134.,d);'}}
       #else
       vFd=1.;
       #endif`);
