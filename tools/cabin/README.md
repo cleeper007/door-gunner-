@@ -7,7 +7,7 @@ Everything you see when you turn away from the door: cabin, cockpit and the crew
 | Script | Does | Takes |
 | --- | --- | --- |
 | `tiles.py ../../tex` | the eight surfaces: paint, quilt, floor, canvas, crackle, metal, wood, card | 15 s |
-| `decals.py ../../tex/cb_decal.webp` | labels, instrument faces, photographs. Also writes `decals.json`, which says where each one is | 5 s |
+| `decals.py ../../tex/cb_decal.webp` | labels, instrument faces, and the photographs, taken by `photos.py`. Also writes `decals.json`, which says where each one is | 30 s |
 | `build.py` | the model itself, read by the next two | 5 s |
 | `look.py OUT.png YAW PITCH` | a quick picture from the gunner's eye, without the game | 20 s |
 | `bake.py [2048] [96]` | bounced light and worn edges, then packs it all. `1024 12` is a fast draft | several minutes |
