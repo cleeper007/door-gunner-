@@ -63,13 +63,13 @@ def dirt():
     sc, sa = bits(r, 1700, M, .04, .20, .005, [(172, 146, 92), (128, 100, 62), (86, 66, 44), (110, 104, 58)], .10 + .9 * smooth(.45, .8, noise(N, 5, 5, 143))); H += sa * .007
     ao = hollow(H, tx, (.015, .04, .10)); tone = noise(N, 9, 9, 151, 6, .62)
     c = mix(lin([.45, .315, .215]), lin([.575, .425, .305]), smooth(.2, .85, tone * .6 + hard * .4)); c = mix(c, lin([.665, .525, .395]), smooth(.62, .95, noise(N, 16, 16, 152) * .5 + hard * .5) * .55); c = mix(c, lin([.36, .245, .17]), smooth(.45, .95, noise(N, 7, 7, 153)) * .32)
-    c *= (1 + (clod - .5) * .24)[..., None]; c = mix(c, lin([.50, .43, .37]) * (1 + t1 * .4)[..., None], m1 * .85); c = mix(c, lin([.55, .42, .32]) * (1 + t2 * .45)[..., None], m2 * .6); c = mix(c, sc, sa * .85)
-    return H, tx, ao, c, .85
+    c *= (1 + (clod - .5) * .10)[..., None]; c = mix(c, lin([.50, .43, .37]) * (1 + t1 * .4)[..., None], m1 * .85); c = mix(c, lin([.55, .42, .32]) * (1 + t2 * .45)[..., None], m2 * .6); c = mix(c, sc, sa * .85)
+    return H, tx, ao, c, .5 # trodden earth is close to flat
 
 if __name__ == '__main__':
     out, show = sys.argv[1], []
     for k, f in (('mud', mud), ('dirt', dirt)):
-        H, tx, ao, c, tilt = f(); nx, ny = slope(H, tx); c = c * (np.clip(ao, 0, 1.1) ** .45)[..., None] # the game shades the hollows again, so only half of it goes in here
+        H, tx, ao, c, tilt = f(); nx, ny = slope(H, tx); c = c * (np.clip(ao, 0, 1.1) ** (.45 if k == 'mud' else .25))[..., None] # the game shades the hollows again, so only half of it goes in here
         for _ in range(4): c *= lin(np.array(WANT[k]) / 255) / lin(srgb(c).mean((0, 1))) # hold the average
         C = half(srgb(c)); K = packn(half(nx) * tilt, half(ny) * tilt, half(smooth(.05, 1.15, ao)))
         for a, t, q in ((C, 'c', 82), (K, 'n', 84)): p = f'{out}/gr_{k}_{t}.webp'; Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(p, quality=q, method=6); print(p, os.path.getsize(p), (a.mean((0, 1)) * 255).round(1), 'spread', (a.std((0, 1)) * 255).round(1))
