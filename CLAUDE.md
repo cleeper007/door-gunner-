@@ -1,4 +1,4 @@
-# Door Gunner
+# Guns Up
 
 A browser game: you are the door gunner on a Huey over Vietnam in 1968. Plain scripts and three.js, no build step. `index.html` is the whole page, and GitHub Pages serves `main` as it is.
 
