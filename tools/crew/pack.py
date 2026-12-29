@@ -21,7 +21,7 @@ for g in ('head','body'):
         k=[int(x) for x in __import__('re').findall(r"'\w+', (\d+)",[l for l in open('bk_body.log') if l.startswith('body verts')][0])]; R=c.shape[0]; mk=Image.new('L',(R,R)); d_=ImageDraw.Draw(mk)
         for t in L['body_F'][sum(k[:2]):]: d_.polygon([(float(L['body_U'][v][0]*R),float((1-L['body_U'][v][1])*R)) for v in t],fill=255,outline=255,width=5)
         w=(np.asarray(mk)/255.)[...,None]; g_=c.mean(-1,keepdims=True); print('boot texels',round(float(w.mean()),3)); c=c*(1-w)+w*(.30*c+.18*g_*np.array([1,.95,.85])); q=q*(1-w)+w*np.clip(q-.12,.3,1)
-    half(im(srgb(c)),g=='body').save(f'{D}tex/crew_{g}_c.webp',quality=86,method=6); half(im(np.concatenate([.2+.8*a,q,0*q],-1))).save(f'{D}tex/crew_{g}_r.webp',quality=80,method=6); im(n).save(f'{D}tex/crew_{g}_n.webp',quality=88,method=6)
+    half(im(srgb(c))).save(f'{D}tex/crew_{g}_c.webp',quality=86,method=6); half(im(np.concatenate([.2+.8*a,q,0*q],-1))).save(f'{D}tex/crew_{g}_r.webp',quality=80,method=6); half(im(n)).save(f'{D}tex/crew_{g}_n.webp',quality=88,method=6)
 # which triangles of the airframe were the old figures
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc

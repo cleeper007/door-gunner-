@@ -33,7 +33,7 @@
   const cabLit = s => { G.cabUni(s); for (const k of ['uCbC', 'uCbN', 'uCbL', 'uCbE', 'uCbD', 'uCabK', 'uNite', 'uSunL', 'uHemS', 'uHemG']) s.uniforms[k] = U[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec2 aT,aL;attribute vec4 aC;attribute float aS;varying vec2 vT,vL;varying vec3 vTi,vRig,vRn,vKn,vKf;flat varying float vS;uniform mat4 uRigInv;uniform sampler2D uSky;uniform vec3 uSkyK,uHemS;
-      vec3 sk(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),6.2).rgb;return c*c*6.*uSkyK;}`)
+      vec3 sk(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),6.2+log2(float(textureSize(uSky,0).x)/6144.)).rgb;return c*c*6.*uSkyK;}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vT=aT;vL=aL;vS=aS;vTi=aC.rgb*aC.rgb;vRig=position;vRn=normal;{mat3 w=transpose(mat3(uRigInv));vKn=mix(sk(normalize(w*vec3(0.,.38,-1.))),uHemS,.45);vKf=mix(sk(normalize(w*vec3(0.,.38,1.))),uHemS,.45);}`);
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>

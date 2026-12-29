@@ -28,7 +28,8 @@
   const SKYFN = 'vec3 skyBase(vec3 d){return skyTex(d,0.)+uFlash*vec3(.5,.55,.65);}';
   // haze lies low: the peaks stand up out of it and their feet are lost (airFog, below)
   const FOGLIB = G.FOGLIB = `uniform vec3 uSkyK;uniform float uFogDen,uMist,uGloom;uniform sampler2D uSky;
-  vec3 skyTex(vec3 d,float lod){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,0.0005,1.),.588235)),lod).rgb;return c*c*6.*uSkyK;}
+  float skyLod(float l){return max(0.,l+log2(float(textureSize(uSky,0).x)/6144.));} /* blur is counted from a 6144 wide sky, whatever size the picture is */
+  vec3 skyTex(vec3 d,float lod){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,0.0005,1.),.588235)),skyLod(lod)).rgb;return c*c*6.*uSkyK;}
   float fgH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float fgN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fgH(i),fgH(i+vec2(1,0)),f.x),mix(fgH(i+vec2(0,1)),fgH(i+vec2(1,1)),f.x),f.y);}
   vec3 airFog(vec3 c,vec3 dir,float d){float hy=smoothstep(35.,210.,cameraPosition.y+dir.y*d),f=exp(-uFogDen*uFogDen*d*d*(1.-.66*hy));float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
@@ -79,7 +80,7 @@
       fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
       // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them. Each sample counts by how near it is to the middle one, so a cloud close by leaves no outline
       vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=c*.5;float w=.5;
-        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,3.).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
+        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,skyLod(3.)).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
       void main(){vec3 d=normalize(vD);vec3 c=skyFine(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
         if(uStars>0.&&d.y>0.)for(int i=0;i<2;i++){float k=i<1?95.:210.;vec2 g=vec2(atan(d.z,d.x)*k*.9,asin(d.y)*k),id=floor(g);float r=h21(id+float(i)*17.);vec2 j=vec2(h21(id+3.),h21(id+9.))*.6+.2;float st=step(.955,r)*smoothstep(i<1?.13:.2,.0,length((fract(g)-j)*vec2(max(cos(asin(d.y)),.2),1.)));c+=st*.30*(.35+1.5*pow(h21(id+5.),4.))*(.8+.2*sin(uTime*3.+r*900.))*smoothstep(.03,.35,d.y)*smoothstep(.075,.03,lum)*mix(vec3(1.,.9,.78),vec3(.8,.9,1.),h21(id+7.));}
         float disc=smoothstep(uDisc-.00004,uDisc+.00004,s)*step(uDisc,.99999);

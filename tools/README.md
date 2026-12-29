@@ -63,8 +63,10 @@ The songs were made smaller with `ffmpeg -i theme.mp3 -ac 1 -ar 22050 -b:a 64k` 
 ## Preflight
 
     node tools/check.js            scripts that do not parse, missing files, unused files, a wrong loading bar
-    node tools/check.js --fix      also corrects the loading bar
+    node tools/check.js --fix      also packs models/*.bin and corrects the loading bar
     node tools/check.js --play     also flies all five sorties and lists any error
+
+**What a visitor downloads.** The bakers write `models/*.bin` plain; `check.js --fix` gzips them and the game unpacks them, so always run it after a bake. Phones load the same files, but `js/util.js` halves every big map (gun, arms, aircraft, crew, leaves, cabin) before it reaches the graphics card. Graphics memory counts for more than download size there: a 2048 map with its smaller copies is 21 MB, whatever its file weighs.
 
 ## Bakers: these make the art
 
@@ -79,7 +81,7 @@ The songs were made smaller with `ffmpeg -i theme.mp3 -ac 1 -ar 22050 -b:a 64k` 
 | `cabin/` | `models/cabin.bin` and `tex/cb_*.webp`: the inside of our own ship | its own README |
 | `camp/` | `models/camp.bin` and `tex/camp_*.webp`: houses, watchtowers, bunkers and fences | its own README |
 | `sound/` | `audio/sfx/*`: repaired guns, the rotor, wind, rain, motors, hits | Python with numpy and scipy, ffmpeg |
-| `ui/`, `voice/` | map, lettering, radio voices | Python, see each file |
+| `ui/`, `voice/` | map, lettering, icons and the still behind the loader (`stills.py`), radio voices | Python, see each file |
 
 Sky, for example:
 
