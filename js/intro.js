@@ -91,6 +91,9 @@
       // after the hand-over: open the eyes, let the others fly off, keep the smoke column standing
       after(dt) { t += dt; const s = t - JOIN; if (s < 1) black(1 - smooth(.03, .7, s)); else if (!$('intro').hidden) $('intro').hidden = true; if (s < 14) { hold.z -= 17 * dt; others(); if (s + dt >= 14) for (let i = 1; i < 4; i++) ships[i].visible = false; }
         if (wreckage.visible) flying(dt); if (pillar > 0) { pillar -= dt; column(dt * .7, clamp(pillar / 12)); } },
+      // a mission that starts at the wreck without the film before it
+      wreck() { live = true; peek = PEEK.length + 1; /* nothing left to warm up, or slow frames would run in slow motion */ t = JOIN + 60; burnt = burnt || char(clean = clean || ships[0].children[0].material); downP.set(-45, G.h(-45, 30), 30); mine.visible = rocket.visible = false; ships.forEach((h, i) => h.visible = !i); grp.visible = true; down(true); },
+      pillar(s) { pillar = s; },
       clear() { live = false; grp.visible = rocket.visible = wreckage.visible = false; heli.far = 0; $('intro').hidden = true; document.body.classList.remove('cine'); } };
     return I; };
 }
