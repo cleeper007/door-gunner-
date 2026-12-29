@@ -85,7 +85,7 @@ body.touch .pc,body:not(.touch) .tc{display:none!important}
 .pen-r{stroke:#c02418}.pen-b{stroke:#1d2a6b}
 @keyframes draw{to{stroke-dashoffset:0}}
 #card::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 78% 95% at 56% 44%,rgba(60,38,8,.04),rgba(40,26,8,.36) 62%,rgba(14,9,4,.86));mix-blend-mode:multiply}
-#card.over{display:block;background:none;color:var(--paint);text-shadow:0 1px 10px rgba(0,0,0,.7),0 0 3px rgba(0,0,0,.5)}#card.over::after,.over #cMap,.over .key{display:none}#card.over .margin{position:absolute;left:0;bottom:0;padding-bottom:calc(25vh + var(--b));max-width:max(320px,48vw)}#card.over #cP{max-width:25ch}#card.over #cT{font-size:clamp(32px,4vw,130px)}
+#card.over{display:block;background:none;color:var(--paint);text-shadow:0 1px 10px rgba(0,0,0,.7),0 0 3px rgba(0,0,0,.5)}#card.over::after,.over #cMap,.over .key{display:none}#card.over .margin{position:absolute;left:0;bottom:0;padding-bottom:calc(17vh + var(--b));max-width:max(320px,48vw)}body:not(.touch) #card.over .margin{inset:14vh auto auto 0;padding-block:0;max-width:40vw} /* under the score: lower down it runs over the ammo box */#card.over #cT{font-size:clamp(32px,4vw,130px)}
 
 /* ---- in the air ---- */
 #play::before{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(rgba(9,10,7,.42),transparent)}
