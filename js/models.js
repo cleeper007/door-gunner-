@@ -6,13 +6,20 @@
   const mesh = (B, m, sh = true) => { const o = new THREE.Mesh(B.build ? B.build() : B, m); o.castShadow = sh; o.receiveShadow = true; return o; };
   G.models = {}; G.bladeMats = new Set();
 
+  // ---------- lettering for both aircraft, drawn once: red holds white paint, blue the navy of the insignia, green its red bars ----------
+  const letters = () => mats.let || (mats.let = { value: G.canvas(1024, 512, (k, w, h) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = '#f00'; const t = (s, x, y, W, H) => { k.save(); k.font = 'bold 100px Arial,Helvetica,"Liberation Sans",sans-serif'; const m = k.measureText(s), a = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; k.translate(x + W / 2, y + H / 2); k.scale((W - 14) / m.width, (H - 14) / a); k.fillText(s, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); k.restore(); };
+    t('UNITED STATES ARMY', 0, 0, 1024, 128); t('16315', 0, 128, 512, 128); t('U.S. AIR FORCE', 512, 128, 512, 64); t('FG', 512, 256, 256, 160); t('AF 67 680', 512, 416, 256, 64);
+    const cx = 256, cy = 384, r = 108; k.fillStyle = '#00f'; k.fillRect(6, cy - 62, 500, 124); k.beginPath(); k.arc(cx, cy, r + 12, 0, 7); k.fill(); k.fillStyle = '#f00'; k.fillRect(18, cy - 50, 476, 100); k.fillStyle = '#0f0'; k.fillRect(18, cy - 17, 476, 34); k.fillStyle = '#00f'; k.beginPath(); k.arc(cx, cy, r + 6, 0, 7); k.fill(); k.fillStyle = '#f00'; k.beginPath(); for (let i = 0; i < 10; i++) { const a = i * PI / 5 - PI / 2, q = i & 1 ? r * .382 : r; k.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } k.fill(); }, { linear: true }) });
+  // word(): one cell of that sheet laid on the side of the craft, reading the right way round on both sides. at: middle x and y, half width and half height; cell: left, top, width, height
+  const WORD = 'uniform sampler2D uLet;vec3 word(vec3 o,vec4 at,vec4 cell,float lean){vec2 q=vec2((o.x+(o.y-at.y)*lean-at.x)*sign(o.z),o.y-at.y)/at.zw;vec2 u=q*.5+.5;vec2 uv=vec2(cell.x+u.x*cell.z,1.-cell.y-(1.-u.y)*cell.w);vec3 t=texture2D(uLet,uv).rgb;return abs(q.x)<1.&&abs(q.y)<1.?t:vec3(0.);}';
+
   // ---------- the Huey from outside ----------
   // nose work drawn in the craft's own space (x forward, y up): door post, sliding pane, seams, handle, chin window, streaks, and a cockpit you can see into
   // see: 0 distant ships, crew painted behind the glass; 1 the ship you ride in, glass cut away; 2 that ship's glass on its own
-  const cockpit = see => { const f = s => { s.uniforms.uAmbL = G.U.uAmbL;
+  const cockpit = see => { const f = s => { s.uniforms.uAmbL = G.U.uAmbL; s.uniforms.uLet = letters();
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vE=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vO,vE;uniform vec3 uAmbL;float gGl;vec3 gIn;
+      varying vec3 vO,vE;uniform vec3 uAmbL;float gGl;vec3 gIn;${WORD}
       float ln(float d,float w){float a=max(fwidth(d),.0015);return 1.-smoothstep(w,w+a*1.5,abs(d));}
       float bx(vec2 p,vec2 c,vec2 h,float r){vec2 q=abs(p-c)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
       float ed(float d){float a=max(fwidth(d),.002);return 1.-smoothstep(-a,a,d);}
@@ -24,6 +31,9 @@
           for(int i=0;i<2;i++){float zp=(i==0?.52:-.52)*sz;t=(zp-o.z)/d.z;if(t<0.)continue;p=(o+d*t).xy;float seat=ed(bx(p,vec2(1.36,-.02),vec2(.10,.46),.07));float tor=ed(bx(p+vec2((p.y+.05)*.10,0.),vec2(1.60,-.06),vec2(.17,.33),.13)),arm=ed(bx(vec2(p.x*.93+p.y*.36,p.y*.93-p.x*.36),vec2(1.60,-.75),vec2(.27,.065),.06));float hd=ed(length((p-vec2(1.63,.44))*vec2(1.,.92))-.165),vis=ed(bx(p,vec2(1.735,.42),vec2(.07,.055),.03));
             float sh=.65+.5*smoothstep(-.3,.6,p.y);c=mix(c,vec3(.050,.052,.044),seat);c=mix(c,vec3(.105,.110,.060)*sh,max(tor,arm));c=mix(c,vec3(.125,.130,.075)*(.7+.6*smoothstep(.3,.62,p.y)),hd);c=mix(c,vec3(.025),vis*hd);}}
         if(d.x>.02){float t=(2.35-o.x)/d.x;vec3 p=o+d*t;if(t>0.)c=mix(c,vec3(.018),ed(bx(vec2(p.z,p.y),vec2(0.,-.1),vec2(.8,.24),.06)));}return c;}`)
+      // the baked lettering ran across the stabilizer and off the fin: paint it out, and letter the boom and the fin afresh
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      if(vO.x<-2.5){float lum=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.078,.040),smoothstep(.075,.13,lum));float az=abs(vO.z),w=vO.y<.67?word(vO,vec4(-4.10,.45,1.16,.095),vec4(0.,0.,1.,.25),-.10).r*step(.10,az):word(vO,vec4(-7.86,1.52,.24,.080),vec4(0.,.25,.5,.25),0.).r*step(.03,az);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.59,.53),w*.92);}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       gGl=0.;gIn=vec3(0.);if(vO.x>1.20){float side=smoothstep(.55,.72,abs(vO.z)),gl=step(roughnessFactor,.13),near=clamp(1.5-length(vViewPosition)*.02,0.,1.);vec2 p=vO.xy;
         vec3 paint=vec3(.072,.078,.040);
@@ -42,7 +52,17 @@
         ${see === 1 ? 'if(gl>.5)discard;' : see === 2 ? 'if(gl<=.5)discard;diffuseColor.a=.30;diffuseColor.rgb=vec3(.012,.016,.014);roughnessFactor=.06;metalnessFactor=0.;' : `if(gl>.01){vec3 d=normalize(vO-vE);gGl=gl;gIn=cabin(vO,normalize(d*vec3(1.,1.,1.)));if(p.y<-.15)gIn*=.45;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.008,.008),gl);roughnessFactor=mix(roughnessFactor,.07,gl);metalnessFactor*=1.-gl;}`}
       }${see === 2 ? 'else discard;' : ''}`)
       .replace('#include <opaque_fragment>', `outgoingLight+=gIn*gGl*(uAmbL*1.5+uSunCol*.30*uAmb)*.45;\n#include <opaque_fragment>`); }; f.key = 'cockpit' + see; return f; };
-  const hull = k => mats['h_' + k] || (mats['h_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: G.tex[k + '_c'], aoMap: G.tex[k + '_r'], roughnessMap: G.tex[k + '_r'], metalnessMap: G.tex[k + '_r'], roughness: 1, metalness: 1, envMapIntensity: 1.1 }), k === 'huey' ? cockpit(0) : undefined));
+  // the Phantom's paint: tan and two greens in soft-edged patches over a pale belly, panel lines, insignia, squadron letters
+  const camo = s => { s.uniforms.uLet = letters(); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vOn=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vOn;' + WORD + G.NOISE).replace('#include <map_fragment>', `#include <map_fragment>
+      {vec3 o=vO,b=diffuseColor.rgb;float az=abs(o.z);bool glass=o.x>1.7&&o.x<7.&&o.y>.55&&b.b>b.r*1.15,store=o.y<-.74&&az>1.7,pipe=o.x<-5.72&&o.x>-6.62&&az>.54&&o.y<.36,cone=o.x>7.72;
+      if(cone)diffuseColor.rgb=vec3(.022);else if(pipe)diffuseColor.rgb=vec3(.16,.14,.12)*(.6+.6*vn(o.xy*vec2(6.,2.)));else if(!glass&&!store){vec2 q=vec2(o.x*.42+o.y*.16+o.z*.05,o.z*.46+o.y*.55+7.);q+=(vec2(vn(q*2.3),vn(q*2.3+9.))-.5)*.45;float t=smoothstep(.60,.64,vn(q+3.)),g=smoothstep(.47,.51,vn(q*1.15+21.));vec3 c=mix(mix(vec3(.105,.135,.058),vec3(.040,.062,.030),g),vec3(.27,.165,.088),t);
+        float under=max(smoothstep(-.30,-.55,normalize(vOn).y),(o.y>-.75&&az<1.76&&o.x>-6.?smoothstep(-.30,-.36,o.y+.05*sin(o.x*1.3)):0.));c=mix(c,vec3(.50,.51,.47),under);
+        float ln=0.,w=max(fwidth(o.x),.006);for(int i=0;i<7;i++){float x=-5.2+float(i)*1.72;ln=max(ln,1.-smoothstep(w*.6,w*1.6,abs(o.x-x)));}float wy=max(fwidth(o.y),.005);ln=max(ln,(1.-smoothstep(wy*.6,wy*1.6,abs(o.y-.42)))*step(az,1.8));c*=1.-.20*ln;c*=.80+.28*vn(vec2(o.x*1.1,o.y*9.+o.z*6.))+.14*vn(o.xz*7.);c*=mix(1.,.6,smoothstep(-4.2,-5.8,o.x)*step(o.y,.45)*step(az,1.8));
+        vec3 m=az>1.2&&az<1.8?word(o,vec4(1.35,.12,.86,.43),vec4(0.,.5,.5,.5),0.):az<1.?word(o,vec4(6.35,-.02,.92,.105),vec4(.5,.25,.5,.125),0.):vec3(0.);if(o.y>.95&&az<.14)m=word(o,vec4(-7.55,1.72,.44,.24),vec4(.5,.5,.25,.3125),0.)+word(o,vec4(-7.40,1.32,.42,.085),vec4(.5,.8125,.25,.125),0.);
+        if(az>2.6&&o.y>-.8&&normalize(vOn).y>.3&&o.z<0.)m=word(vec3(o.x,(o.z+4.25)*-1.,1.),vec4(-2.75,0.,.0,.0)+vec4(0.,0.,.95,.47),vec4(0.,.5,.5,.5),0.);
+        c=mix(c,vec3(.018,.026,.075),m.b);c=mix(c,vec3(.33,.035,.03),m.g);c=mix(c,vec3(.62),m.r);diffuseColor.rgb=c;}}`); }; camo.key = 'camo';
+  const hull = k => mats['h_' + k] || (mats['h_' + k] = G.mat(new THREE.MeshStandardMaterial({ map: G.tex[k + '_c'], aoMap: G.tex[k + '_r'], roughnessMap: G.tex[k + '_r'], metalnessMap: G.tex[k + '_r'], roughness: 1, metalness: 1, envMapIntensity: 1.1, aoMapIntensity: k === 'phantom' ? .45 : 1 }), k === 'huey' ? cockpit(0) : k === 'phantom' ? camo : undefined));
   G.models.huey = () => { const g = new THREE.Group(); g.add(mesh(G.sculpt.huey, hull('huey')));
     const rotor = new THREE.Group(), blades = G.models.blades(7.3, .22, .9), hub = mesh(G.sculpt.hub, hull('hub')); blades.position.y = .03; rotor.add(blades, hub); rotor.position.set(-.35, 2.38, 0); g.add(rotor);
     const tail = G.models.blades(1.3, .7, .5); tail.children[0].rotation.x = tail.children[1].rotation.x = PI / 2; tail.position.set(-8.18, 2.30, -.34); g.add(tail);
@@ -170,9 +190,14 @@ reflectedLight.indirectSpecular*=mix(.5,1.,ambientOcclusion);reflectedLight.dire
       return [-.040 * hold + jolt * .014, .17 * hold, jolt * .012, .016 * hold]; };
     g.userData.muzzle = new THREE.Vector3(0, .066, -.83); g.userData.eject = new THREE.Vector3(.045, .045, -.02); return g; };
 
+
   // ---------- the jet, what it drops, and a rocket. What stands on the ground or floats is in js/camp.js ----------
-  G.models.phantom = () => { const g = new THREE.Group(); g.add(mesh(G.sculpt.phantom, hull('phantom'))); for (const s of [-1, 1]) for (const [l, r, o] of [[4.2, .36, .35], [2.4, .24, .8]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateZ(PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.1, .7), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set(-6.6 - l / 2, -.14, s * 1.05); g.add(f); } g.scale.setScalar(1.15); return g; };
-  let can = null; G.models.canister = () => { if (can) return mesh(can, lam(), false); const B = new G.Builder(); B.cap(.4, 2.2, { rot: [0, 0, PI / 2], color: '#c9ccc0' }, 4, 9); B.box(.5, .9, .05, { at: [-1.4, 0, 0], color: '#9ea192' }); return mesh(can = B.build(), lam(), false); };
+  // the fin, one wing and one tailplane were mirrored without being turned right side out, so they showed their dark insides
+  const outward = () => { const m = G.sculpt.phantom; if (m.userData.outward) return m; m.userData.outward = true; const I = m.index.array, n = m.attributes.normal; for (const [t0, t1, v0, v1] of [[6908, 7003, 4467, 4554], [7004, 7039, 4555, 4598], [8652, 8695, 5945, 5990]]) { for (let t = t0 * 3; t < t1 * 3 + 3; t += 3) { const q = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = q; } for (let i = v0; i <= v1; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); } return m; };
+  G.models.phantom = () => { const g = new THREE.Group(); g.add(mesh(outward(), hull('phantom'))); for (const s of [-1, 1]) for (const [l, r, o] of [[4.2, .36, .35], [2.4, .24, .8]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateZ(PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.1, .7), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set(-6.6 - l / 2, -.14, s * 1.05); g.add(f); } g.scale.setScalar(1.15); return g; };
+  // a fire bomb: a thin, unpainted aluminum tank, pointed at both ends, with fins, a filler cap and a band
+  let can = null; G.models.canister = () => { if (can) return mesh(can, lam(), false); const B = new G.Builder(), al = '#a9aba3'; B.add(new THREE.LatheGeometry([[.02, -1.75], [.13, -1.62], [.27, -1.2], [.36, -.7], [.395, -.15], [.395, .45], [.35, .95], [.25, 1.36], [.12, 1.62], [.02, 1.72]].map(v => new THREE.Vector2(...v)), 18), { rot: [0, 0, -PI / 2], color: al, shade: (p, n) => (Math.abs(p.x - .1) < .02 || Math.abs(p.x + .7) < .02 ? .55 : 1) * (.82 + .22 * noise(p.x * 7, p.y * 9 + p.z * 5)) * (.8 + .2 * n.y) });
+    B.add(new THREE.CylinderGeometry(.399, .399, .13, 18, 1, true), { at: [.78, 0, 0], scale: [.7, .96, .96], rot: [0, 0, PI / 2], color: '#7d3a2b' }); for (const q of [0, PI / 2]) B.box(.62, .92, .022, { at: [-1.38, 0, 0], rot: [q, 0, 0], color: '#7d8078' }); B.cyl(.07, .07, .05, 10, { at: [.25, .40, 0], color: '#5f625c' }); for (const x of [-.12, .52]) B.box(.05, .10, .03, { at: [x, .42, 0], color: '#4c4f4a' }); return mesh(can = B.build(), lam(), false); };
   G.models.rocket = () => { // PG-7: fuze, ogive, back cone, thin motor tube, tail fins
     const B = new G.Builder(), o = '#4d5330', L = (pts, c) => B.add(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 14), { rot: [PI / 2, 0, 0], color: c }); L([[0, .62], [.012, .61], [.014, .55], [.022, .54]], '#8d8f8c'); L([[.022, .54], [.040, .44], [.0425, .36], [.040, .30], [.022, .14], [.020, .10]], o); L([[.020, .10], [.020, -.28], [.014, -.30], [.014, -.52], [0, -.52]], '#33362a'); for (let i = 0; i < 4; i++) { const a = i * PI / 2; B.box(i % 2 ? .10 : .003, i % 2 ? .003 : .10, .07, { at: [Math.cos(a) * .05, Math.sin(a) * .05, -.47], color: '#2b2d26' }); } const g = mesh(B, lam(), false); g.scale.setScalar(1.6); return g; };
 }
