@@ -8,7 +8,7 @@
     uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, .2, -1) }, uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) },
     uSky: { value: null }, uSkyK: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: C(0) }, uGlow: { value: 1 }, uDisc: { value: .997 }, uCloud: { value: .4 }, uCloudLit: { value: C(0) }, uCloudDark: { value: C(0) }, uStars: { value: 0 },
     uFogCol: { value: C(0) }, uFogSun: { value: C(0) }, uFogDen: { value: .002 }, uAmb: { value: 1 }, uWater: { value: C(0x4a3a1e) }, uRain: { value: 0 }, uFlash: { value: 0 }, uMist: { value: 0 }, uCSh: { value: 0 }, uSunL: { value: C(0) }, uAmbL: { value: C(0) }, uHemS: { value: C(0) }, uHemG: { value: C(0) }, uReflPass: { value: 0 }, uRigInv: { value: new THREE.Matrix4() }, uFSh: { value: new THREE.Vector3() }, uSunR: { value: new THREE.Vector3(0, 1, 0) }, uFP: { value: [new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0), new THREE.Vector4(0, 78, 0, 0)] },
-    uBurn: { value: [0, 1, 2].map(() => new THREE.Vector4(9e3, 9e3, 9e3, 9e3)) }, uBurnK: { value: [0, 0, 0] }, uAsh: { value: new THREE.Vector4(9e3, 9e3, 9e3, 9e3) } // uAsh: two houses burnt down before we came.
+    uBurn: { value: [0, 1, 2].map(() => new THREE.Vector4(9e3, 9e3, 9e3, 9e3)) }, uBurnK: { value: [0, 0, 0] }, uAsh: { value: new THREE.Vector4(9e3, 9e3, 9e3, 9e3) }, uPits: { value: [new THREE.Vector3(9e3, 9e3, 0), new THREE.Vector3(9e3, 9e3, 0)] } /* the nests of the heavy guns: x, z, and how far round them the grass is gone */ // uAsh: two houses burnt down before we came.
     // strips burnt by napalm: ends of each strip, and how far gone it is
   };
   // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
@@ -101,13 +101,10 @@
       for (const c of new Set(kd[k].map(M => M.c))) { const L = kd[k].filter(M => M.c === c), m = new THREE.InstancedMesh(g, karstMat, L.length); L.forEach((M, i) => m.setMatrixAt(i, M)); m.computeBoundingSphere(); m.layers.enable(2); scene.add(m); } }
 
     // ---------- camps and the bridge ----------
-    const B = new G.Builder(), bam = '#8d7748', wood = '#6e5236';
-    // straw stacks out on the dry fields
-    const stacks = []; for (let i = 0; i < 900 && stacks.length < 30; i++) { const x = rr(-190, 190), z = rr(-190, 190), pl = G.plot(x, z); if (pl && pl.kind > 1 && pl.edge > 1.2 && pl.edge < 3) stacks.push({ k: 'haystack', x, y: height(x, z), z, a: rr(0, 6), s: rr(.55, 1), v: rr(.80, 1.08) }); }
-    G.buildCamps(scene, stacks);
-    { const y = 2.5, L2 = 46; for (let i = 0; i < 52; i++) B.box(L2 / 52 * .82, .1, 2.6, { at: [bridge.x - L2 / 2 + (i + .5) * L2 / 52, y + Math.sin(i / 52 * Math.PI) * .7, bridge.z], rot: [0, rr(-.05, .05), 0], color: wood, shade: () => rr(.7, 1.3) }); for (let i = 0; i <= 9; i++) for (const s of [-1, 1]) { const x = bridge.x - L2 / 2 + i * L2 / 9; B.cyl(.12, .14, 7, 5, { at: [x, 1, bridge.z + s * 1.35], rot: [s * .06, 0, 0], color: '#5a4630' }); if (i < 9) B.cyl(.05, .05, L2 / 9, 4, { at: [x + L2 / 18, y + 1.4 + Math.sin((i + .5) / 9 * Math.PI) * .6, bridge.z + s * 1.3], rot: [0, 0, Math.PI / 2], color: bam }); } }
-    const campMat = G.mat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), function campHook(s) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n{float a=vn(vec2((vW.x+vW.z)*13.,vW.y*2.2)),b=vn(vec2((vW.x-vW.z)*13.,vW.y*2.2)),c=fb(vW.xz*.8+vW.y);diffuseColor.rgb*=.42+.5*a+.42*b+.5*(c-.4);}'); });
-    const cm = new THREE.Mesh(B.build(), campMat); cm.castShadow = cm.receiveShadow = true; cm.layers.enable(2); scene.add(cm);
+    // straw stacks out on the dry fields, in three shapes. Clear of the place where the film brings a ship down
+    const stacks = []; for (let i = 0; i < 900 && stacks.length < 30; i++) { const x = rr(-190, 190), z = rr(-190, 190), pl = G.plot(x, z); if (pl && pl.kind > 1 && pl.edge > 1.2 && pl.edge < 3) stacks.push({ x, y: height(x, z), z, a: rr(0, 6), s: rr(.55, 1), v: rr(.80, 1.08) }); }
+    for (const o of stacks) o.k = ['haystack', 'haystack2', 'haystack', 'haystack3'][o.a * 97 & 3];
+    G.buildCamps(scene, stacks.filter(o => Math.hypot(o.x + 45, o.z - 30) > 14)); G.buildBridge(scene, bridge.x, bridge.z);
 
     G.bakeTint(renderer); G.growFlora(scene, lowPower, renderer); G.finishCanopy(renderer);
     { const L = ledge.map(([x, y, z, s]) => ({ k: G.pick(['mid0', 'mid1', 'shrub0', 'shrub1', 'slim0', 'mid0']), x, y, z, s, r: rr(0, 6.28), sy: 1, c: G.tintAt(x, z).multiplyScalar(.9) })); for (let i = 0; i < 4; i++) { const l = L.filter(t => (t.x > 0) + 2 * (t.z > 0) === i); if (l.length) G.plantFar(l); } }
