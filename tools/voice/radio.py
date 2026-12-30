@@ -10,7 +10,7 @@ import os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt, iirpeak, lfilter
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '../../audio/voice'); SR = 16000
-# "Lead" has to be sent to the voice as /liːdz/ or it comes back as the metal
+# "Lead" has to be sent to the voice as /liːdz/ and "Lead" as /liːd/, or they come back as the metal
 # name: (take, start, end, who). Times are roughly the gaps between lines, in seconds
 LINES = dict(
     start_1=('start', 0, 2.38, 'pilot'), start_2=('start', 2.38, 4.46, 'pilot'), start_3=('start', 4.46, 9, 'pilot'),
@@ -20,7 +20,11 @@ LINES = dict(
     warn_1=('alarm', .3, 3.5, 'pilot'), go_1=('alarm', 3.5, 5.12, 'pilot'), hit_1=('alarm', 5.12, 7.0, 'pilot'), hit_2=('alarm', 7.0, 12, 'pilot'),
     clear_1=('clear', 0, 2.56, 'pilot'), clear_2=('clear', 2.56, 9, 'pilot'),
     talk_1=('lead', 0, 3.0, 'lead'), may_1=('lead_down', 0, 12, 'lead'),
-    nap_1=('phantom', 0, 2.70, 'phantom'), nap_2=('phantom', 2.70, 5.62, 'phantom'), run_1=('phantom', 5.62, 7.84, 'phantom'), run_2=('phantom_in', 0, 12, 'phantom'))
+    nap_1=('phantom', 0, 2.70, 'phantom'), nap_2=('phantom', 2.70, 5.62, 'phantom'), run_1=('phantom', 5.62, 7.84, 'phantom'), run_2=('phantom_in', 0, 12, 'phantom'),
+    # mission 1, in the order they are heard
+    out_1=('out_fight', 0, 2.98, 'pilot'), out_2=('out_fight', 2.98, 4.69, 'pilot'), out_3=('out_fight', 4.69, 8.36, 'pilot'), out_4=('out_flight', 0, 3.30, 'pilot'),
+    out_5=('out_flight', 3.30, 6.27, 'pilot'), out_6=('out_fight', 8.36, 11.29, 'pilot'), out_7=('out_fight', 11.29, 99, 'pilot'), out_8=('out_flight', 6.27, 9.10, 'pilot'),
+    out_9=('out_flight', 9.10, 11.88, 'pilot'), out_10=('out_lead', 0, 3.70, 'lead'), out_11=('out_lead', 3.70, 99, 'lead'), out_12=('out_flight', 11.88, 99, 'pilot'))
 db = lambda v: 10 ** (v / 20)
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).astype(float)
 def band(x, lo, hi, n=4): return sosfilt(butter(n, [lo, hi], 'band', fs=SR, output='sos'), x)
