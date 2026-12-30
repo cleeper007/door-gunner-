@@ -27,11 +27,23 @@ To run the game from your own computer: `python3 -m http.server 8000` in this fo
     node tools/studio/studio.js run out job job job --sheet                         and lay every picture out on out/sheet.png
     node tools/studio/studio.js sheet big.png a.png b.png@600/620/400/225 --cols 2  any pictures side by side, @x/y/w/h zooms in
     node tools/studio/studio.js run out "sortie:1,fire,clip:burst:3"                a short film
+    node tools/studio/studio.js run out "sortie:1,skip:4,fire,follow:0/13/2/9/0/0/0/42;2.5/9/.2/-12/0/0/0/34,clip:swing:2.5"   a moving camera, below
     node tools/studio/studio.js run out "touch,sortie:1,press:Fire,page:phone"      the phone layout
     node tools/studio/studio.js look                                                compare with the saved pictures
     node tools/studio/studio.js look --save                                         accept how it looks now
     node tools/studio/studio.js play --sorties 1,2 --runs 4 --skill .6              how hard is it
     node tools/studio/studio.js stop
+
+**Moving camera, for trailer shots.** Give it timed points and film with `clip`. It runs on the same smooth curve as the opening film.
+
+    free:haze,path:0/-20/-26/20/-60/0/60/54;1.2/-27/-17/32/-63/2/68/50;2.5/-37/-11/44/-70/4/80/46,clip:glide:2.5
+    sortie:1,skip:4,aim:a:-.4/-.25,fire,follow:0/13/2.5/9/0/0/0/42;2.5/9/.2/-12/0/.2/0/34,clip:swing:2.5
+
+- A point is `seconds/x/y/z/x/y/z/lens`: when, where the camera is, what it looks at, and how wide it sees (50 if left out). Points are split by `;` so keep the quotes round the job. Three or four are plenty.
+- `path` is measured on the map, as in `cam`. A negative height means metres above the ground at that point.
+- `follow` is measured in metres from our own ship: ahead, up, right (the gunner sits on the left, so a minus). It needs a `sortie` first. It hides the cabin and shows the whole Huey, with the gun turned to where `aim` points.
+- The clock starts at the first picture taken, so `skip` before `clip` is free. The HUD is off, and in a sortie the ship cannot be shot down.
+- `shot`, `strip` and `boom` use the moving camera too. Try a move with `strip:NAME:10:250` before filming it (a quarter of a second a picture, the longest step the game takes). `path:off` puts the camera back.
 
 **Look book.** `book.txt` lists the pictures, `book/` holds the accepted ones. `look` prints how much each has changed and puts a before, now and difference strip in `shots/look`.
 
