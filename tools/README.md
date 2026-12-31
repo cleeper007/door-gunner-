@@ -77,7 +77,8 @@ The songs were made smaller with `ffmpeg -i theme.mp3 -ac 1 -ar 22050 -b:a 64k` 
 | `smoke/` | `tex/smoke.webp`: four lit smoke puffs | a C compiler, Pillow |
 | `leaves/` | `tex/fol_*.webp` and `models/fol.json`: leaves, boughs, bark | Python with `bpy` and `opencv-python-headless` |
 | `fire/` | the explosion and fire sheets, `models/fx.json` | Python, see each file |
-| `crew/` | the men | its own README |
+| `crew/` | the seated gunner in our own ships | its own README |
+| `men/` | the enemy soldiers, `models/men.json` | `python3 tools/men/body.py`, half a minute. Needs `pip install numpy scikit-image fast-simplification` |
 | `cabin/` | `models/cabin.bin` and `tex/cb_*.webp`: the inside of our own ship | its own README |
 | `camp/` | `models/camp.bin` and `tex/camp_*.webp`: houses, watchtowers, bunkers and fences | its own README |
 | `sound/` | `audio/sfx/*`: repaired guns, the rotor, wind, rain, motors, hits | Python with numpy and scipy, ffmpeg |
