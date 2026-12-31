@@ -43,6 +43,26 @@
     // the map came with paths of its own, wide and all alike. Only the camps' round patches are kept, for wearCamps to cut to shape
     for (let i = 0; i < n; i++) { const x = ((i % N + .5) / N - .5) * S, z = ((i / N | 0) + .5) / N * S - S / 2; if (G.camps.every(c => Math.hypot(x - c.x, z - c.z) > 22)) DI[i] = PW[i] * 235; }
   };
+  // the map came with a crop picked blindly for every plot, which looked like a chequerboard. Neighbours flood, plant and cut together, so here some plots are joined
+  // into bigger ones, the bank between them levelled, and crops are dealt out in the order of the season: fallow, ripe, green, seedlings, open water. Next to ripe rice the green is already yellowing
+  const layFarms = () => {
+    const n = N * N, id = new Int32Array(n), st = new Int32Array(n), P = [], R = G.seeded(77), m = S / N;
+    for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || id[s0]) continue; const k = P.length + 1; let t = 0, e = 0, x = 0, z = 0, y = 0, w = 0; st[t++] = s0; id[s0] = k; while (e < t) { const q = st[e++]; x += q % N; z += q / N | 0; if (ED[q] > 90) { y += HI[q]; w++; } for (const o of [q - 1, q + 1, q - N, q + N]) if (PL[o] === c && !id[o]) { id[o] = k; st[t++] = o; } } P.push({ up: P.length, a: t, x: x / t, z: z / t, y: w ? y / w : HI[s0], n: 1, w }); }
+    const side = new Map(); for (let q = 0; q < n - N; q++) if (id[q]) for (const o of [q + 1, q + N]) if (id[o] && id[o] !== id[q]) { const a = Math.min(id[q], id[o]) - 1, b = Math.max(id[q], id[o]) - 1, k = a * 4096 + b; side.set(k, (side.get(k) || 0) + 1); }
+    const top = i => { while (P[i].up !== i) i = P[i].up; return i; };
+    for (const [k, len] of [...side].map(v => [R(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1])) { const i = top(k / 4096 | 0), j = top(k % 4096); if (i === j) continue; const a = P[i], b = P[j], t = a.a + b.a; if (R() > .62 || !a.w || !b.w || Math.abs(a.y - b.y) > .22 || a.n + b.n > 4 || t * m * m > 1000 || len < .7 * Math.sqrt(Math.min(a.a, b.a))) continue;
+      for (const v of ['x', 'z', 'y']) a[v] = (a[v] * a.a + b[v] * b.a) / t; a.a = t; a.n += b.n; b.up = i; }
+    const own = P.map((p, i) => top(i)), L = P.filter((p, i) => p.up === i); for (const p of L) { const x = p.x * m - S / 2, z = p.z * m - S / 2; p.v = fbm(x * .013 + 3.7, z * .013 + 8.2, 2) + (R() - .5) * .16 + .16 * smooth(100, 25, Math.abs(x - river(z))); /* the low ground by the river is flooded first */ p.near = new Set(); } L.sort((a, b) => a.v - b.v);
+    for (const k of side.keys()) { const a = P[own[k / 4096 | 0]], b = P[own[k % 4096]]; if (a !== b) { a.near.add(b); b.near.add(a); } }
+    const to = [[4, .08], [3, .18], [2, .60], [1, .83], [0, 1.01]]; L.forEach((p, i) => { const u = (i + .5) / L.length, k = to.findIndex(t => u < t[1]), lo = k ? to[k - 1][1] : 0; let r = to[k][0] === 2 ? Math.round(23 * clamp(1 - (u - lo) / (to[k][1] - lo) + (R() - .5) * .25)) : R() * 24 | 0;
+      // two plots side by side may not carry the same number, or they would be taken for one
+      const used = new Set([...p.near].map(o => o.c)); for (let q = 0; q < 24; q++) { p.c = 40 + to[k][0] * 40 + (r + q) % 24; if (!used.has(p.c)) break; } });
+    // how far in from the edge every cell now is, in cells: once down the map and once back up
+    const D = new Float32Array(n); for (let q = 0; q < n; q++) { if (id[q]) id[q] = own[id[q] - 1] + 1; D[q] = 99; }
+    for (let q = N + 1; q < n - N - 1; q++) { const k = id[q]; if (!k) continue; for (const [o, d] of [[-1, 1], [1, 1], [-N, 1], [N, 1]]) if (id[q + o] !== k) D[q] = .5; for (const [o, d] of [[-1, 1], [-N, 1], [-N - 1, 1.41], [-N + 1, 1.41]]) if (id[q + o] === k) D[q] = Math.min(D[q], D[q + o] + d); }
+    for (let q = n - N - 2; q > N; q--) { const k = id[q]; if (!k) continue; for (const [o, d] of [[1, 1], [N, 1], [N + 1, 1.41], [N - 1, 1.41]]) if (id[q + o] === k) D[q] = Math.min(D[q], D[q + o] + d);
+      const p = P[k - 1]; PL[q] = p.c; if (p.n < 2) continue; const d = D[q] * m, was = ED[q], now = Math.min(255, d / 4 * 255); if (now > was) ED[q] = now; const f = smooth(.5, 1.1, d); HI[q] = lerp(HI[q], p.y, f); JU[q] *= 1 - f; }
+  };
   G.wetAt = (x, z) => { const p = G.plot(x, z); return G.h(x, z) < .1 || !!p && p.kind < 2 && p.edge > .9; };
   G.isOpen = (x, z) => G.h(x, z) > .7 && Math.hypot(x, z) < 225;
 
@@ -53,6 +73,7 @@
     for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; }
     for (let i = 0; i < ON * ON; i++) HO[i] = (o.data[i * 4] * 256 + o.data[i * 4 + 1]) / 65535 * 600 - 8;
     layTrails(); G.wearCamps(DI, N, S, PW);
+    layFarms();
     // which way each plot lies: the bunds give two directions a right angle apart, the long side picks one. Rows of rice follow it
     PA = new Uint8Array(n); PI = new Uint16Array(n); G.plots = []; const st = new Int32Array(n); for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || PI[s0]) continue; const id = G.plots.length + 1; let t = 0, e = 0, C = 0, D = 0, mx = 0, mz = 0, xx = 0, zz = 0, xz = 0; st[t++] = s0; PI[s0] = id; while (e < t) { const k = st[e++], i = k % N, j = k / N | 0; mx += i; mz += j; if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { const gx = ED[k + 1] - ED[k - 1], gz = ED[k + N] - ED[k - N], m = gx * gx + gz * gz; if (m > 200 && ED[k] < 250) { const x2 = (gx * gx - gz * gz) / m, y2 = 2 * gx * gz / m; C += x2 * x2 - y2 * y2; D += 2 * x2 * y2; } for (const q of [k - 1, k + 1, k - N, k + N]) if (PL[q] === c && !PI[q]) { PI[q] = id; st[t++] = q; } } }
       mx /= t; mz /= t; let r = 0; for (let q = 0; q < t; q++) { const x = st[q] % N - mx, z = (st[q] / N | 0) - mz; xx += x * x; zz += z * z; xz += x * z; r = Math.max(r, x * x + z * z); } const a = Math.atan2(D, C) / 4, l = Math.atan2(2 * xz, xx - zz) / 2; let g = Math.abs(Math.cos(a - l)) > .707 ? a : a + Math.PI / 2; g = (g + 2 * Math.PI) % Math.PI; const b = Math.round(g / Math.PI * 256) & 255; for (let q = 0; q < t; q++) PA[st[q]] = b; G.plots.push({ id, kind: Math.min(4, (c - 40) / 40 | 0), x: ((mx + .5) / N - .5) * S, z: ((mz + .5) / N - .5) * S, r: Math.sqrt(r) * S / N + .5, ang: b / 256 * Math.PI, area: t * (S / N) ** 2 }); }
@@ -175,7 +196,7 @@
             float weed=rn>.3&&rn<.7?smoothstep(.62,.70,fb(q*.13+rn*77.)*.7+vn(q*1.9)*.3)*smoothstep(1.9,.9,ed+vn(q*.4)*1.2)*.75:0.;cov=max(cov,weed);if(cov>0.)r=layIf(4.,q,gX.xz,gY.xz,4.,mic,nR);fc=mix(fc,mix(r.rgb*vec3(1.05,1.10,.66),vec3(.070,.098,.024),.45),cov);gWet*=1.-cov*.72;}
           else if(kind<2.5){fc=r.rgb*mix(vec3(.98,1.02,.66),vec3(1.34,1.18,.70),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.74,.80,.82),vec3(1.24,1.10,.88),smoothstep(.32,.68,pat));fc*=1.-(.5-.5*sin(rowc*14.96))*.34*smoothstep(150.,60.,dist);float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.075,.062,.038),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
-          else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
+          else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.12,1.02,.8),smoothstep(.30,.58,mid*.6+vn(q*.55+rn*20.)*.4)*.9);fn=nM;}
           c=mix(c,fc,inn);nn=mix(nn,fn,inn);if(kind<1.5)gNw=normalize(mix(gNw,vec3(0.,1.,0.),inn*.96));}
         {float wr=uRain*(w.z+w.w*.8);c*=mix(vec3(1.),vec3(.82,.62,.50),wr*.8);gWet=max(gWet,wr*mix(.30,.70,smoothstep(.50,.36,mid)));}gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees
