@@ -41,7 +41,7 @@
       .replace('#include <opaque_fragment>', `{vec3 L=(viewMatrix*vec4(uSun,0.)).xyz,V=normalize(vViewPosition),nw=normalize((vec4(normal,0.)*viewMatrix).xyz);vec3 sun=directLight.color/3.14159;vec3 Pw=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;${lod === 'tree' ? 'if(vEdge>.5)sun=mix(sun,max(sun,uSunL*.42*smoothstep(.25,1.,dot(vColor.rgb,vec3(.5)))),.75);' : ''}
       outgoingLight=${lod === 'grass' ? 'grassLight' : 'leafLight'}(diffuseColor.rgb,nw,normalize(uSun),normalize((vec4(V,0.)*viewMatrix).xyz),sun,uHemS,uHemG);${lod === 'grass' ? '' : 'outgoingLight+=leafWax(diffuseColor.rgb,nw,normalize(uSun),normalize((vec4(V,0.)*viewMatrix).xyz),sun,uHemS);'}gFK.xy=mix(vec2(1.),vec2(flSh),uFSh.xy);outgoingLight+=diffuseColor.rgb*flareAt(Pw,${lod === 'grass' ? 'vec3(0.,1.,0.),.1' : 'nw,.3'});
       #if NUM_POINT_LIGHTS>0
-      {IncidentLight pl;vec3 add=vec3(0.);for(int i=0;i<3;i++){getPointLightInfo(pointLights[i],geometryPosition,pl);float w=dot(normal,pl.direction)*.86+.14;add+=pl.color*max(w,0.)*mix(vec3(1.),vec3(1.,.80,.62),1.-max(w,0.));}outgoingLight+=diffuseColor.rgb*add*.3183;}
+      {IncidentLight pl;vec3 add=vec3(0.);for(int i=0;i<3;i++){if(pointLights[i].color.r<=0.)continue;getPointLightInfo(pointLights[i],geometryPosition,pl);float w=dot(normal,pl.direction)*.86+.14;add+=pl.color*max(w,0.)*mix(vec3(1.),vec3(1.,.80,.62),1.-max(w,0.));}outgoingLight+=diffuseColor.rgb*add*.3183;}
       #endif
 }\n#include <opaque_fragment>`);
   }); m.customProgramCacheKey = () => 'fol' + lod; return m; };

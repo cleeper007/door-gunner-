@@ -13,11 +13,11 @@
   };
   // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
   G.moods = {
-    dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.12, stars: 0, rain: 0, wind: 1 },
-    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.0, stars: 0, rain: 0, wind: .8 },
-    monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, gloom: 1, amb: .75, water: '#6a5b3c', exp: 1.18, stars: 0, rain: 1, wind: 2.5 },
+    dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.2, sat: .98, stars: 0, rain: 0, wind: 1 },
+    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.18, sat: .99, stars: 0, rain: 0, wind: .8 },
+    monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, gloom: 1, amb: .75, water: '#6a5b3c', exp: 1.26, stars: 0, rain: 1, wind: 2.5 },
     night: { sky: 'night', skyK: [.055, .085, .130], sun: [.35, .42, -.9], disc: .8, sunL: [.25, .34, .47], hemS: [.052, .074, .108], hemG: [.022, .028, .032], ray: .2, mist: .005, csh: .35, den: .0014, glow: .10, amb: .2, water: '#3b4238', exp: 1.5, sat: .62, stars: 1, rain: 0, wind: .7 },
-    dawn: { sky: 'dawn', skyK: [.92, .82, .90], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.08, stars: 0, rain: 0, wind: 1 }
+    dawn: { sky: 'dawn', skyK: [.92, .82, .90], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.24, sat: .98, stars: 0, rain: 0, wind: 1 }
   };
 
   const NOISE = `
@@ -32,11 +32,11 @@
   vec3 skyTex(vec3 d,float lod){float el=degrees(asin(clamp(d.y,-.02,1.)));vec3 c=textureLod(uSky,vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,0.0005,1.),.588235)),skyLod(lod)).rgb;return c*c*6.*uSkyK;}
   float fgH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float fgN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fgH(i),fgH(i+vec2(1,0)),f.x),mix(fgH(i+vec2(0,1)),fgH(i+vec2(1,1)),f.x),f.y);}
-  vec3 airFog(vec3 c,vec3 dir,float d){float hy=smoothstep(35.,210.,cameraPosition.y+dir.y*d),f=exp(-uFogDen*uFogDen*d*d*(1.-.66*hy));float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
+  vec3 airFog(vec3 c,vec3 dir,float d){if(d>6.){/* our own ship is nearer: no air worth working out */ float hy=smoothstep(35.,210.,cameraPosition.y+dir.y*d),f=exp(-uFogDen*uFogDen*d*d*(1.-.66*hy));float dy=abs(dir.y)<.003?-.003:dir.y,y0=max(cameraPosition.y,0.),y1=max(y0+dy*d,0.);
     float m=uMist*6.5/abs(dy)*abs(exp(-y1/6.5)-exp(-y0/6.5));vec2 w=(cameraPosition+dir*d).xz;m*=.3+1.5*smoothstep(.3,.75,fgN(w*.015+uTime*.02)*.65+fgN(w*.047-uTime*.03)*.35);
     f*=exp(-m*smoothstep(6.,40.,d));vec3 hz=skyTex(normalize(vec3(dir.x,.035+max(dir.y,0.)*mix(.6,.22,hy),dir.z)),6.4);
     if(uGloom>0.){vec3 bh=skyTex(dir,6.);hz=mix(hz,min(hz,bh*.86),uGloom*smoothstep(120.,800.,d));} {float pk=max(hz.r,max(hz.g,hz.b));hz*=min(1.,mix(1.1,9.,smoothstep(120.,900.,d))/pk);} /* air close by is thin: it may glow when we look at a low sun through it, but not hide the trees */ /* under a dark storm the horizon is the brightest strip there is: a far ridge fades to the cloud behind it, never to something paler */
-    return mix(c,hz,(1.-f)*.98);}`;
+    c=mix(c,hz,(1.-f)*.98);}return c;}`;
   const CH = THREE.ShaderChunk;
   CH.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
   CH.fog_vertex = '#ifdef USE_FOG\nvFogV = mvPosition.xyz;\n#endif';
@@ -52,14 +52,17 @@
     // on flare nights the one shadow map is thrown from the flare instead of the moon: uFSh says how strongly each of the two flares uses it
     .replace('IncidentLight directLight;', 'IncidentLight directLight;\nfloat flSh=1.;\n#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0\nif(receiveShadow&&uFSh.x+uFSh.y>.004){DirectionalLightShadow fs_=directionalLightShadows[0];flSh=getShadow(directionalShadowMap[0],fs_.shadowMapSize,fs_.shadowBias,fs_.shadowRadius,vDirectionalShadowCoord[0]);}\n#endif')
     .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n#if UNROLLED_LOOP_INDEX == 3\ndirectLight.color*=mix(1.,flSh,uFSh.x);\n#elif UNROLLED_LOOP_INDEX == 4\ndirectLight.color*=mix(1.,flSh,uFSh.y);\n#endif');
+  // a lamp that is not lit costs nothing. There are five of them, for flashes, fires and flares, and most of the time all are out
+  { const a = 'pointLight = pointLights[ i ];', cut = CH.lights_fragment_begin.indexOf(a), end = CH.lights_fragment_begin.indexOf('#pragma unroll_loop_end', cut), body = CH.lights_fragment_begin.slice(cut, end), call = body.lastIndexOf('}');
+    CH.lights_fragment_begin = CH.lights_fragment_begin.slice(0, cut) + a + '\nif(pointLight.color.r+pointLight.color.g+pointLight.color.b>0.){' + body.slice(a.length, call) + '}\n}\n' + CH.lights_fragment_begin.slice(end); }
   CH.lights_pars_begin = 'uniform vec3 uFSh;\n' + CH.lights_pars_begin;
   // every built-in material goes through this so it gets the shared uniforms
   G.mat = (m, hook) => { m.onBeforeCompile = s => { for (const k of ['uSun', 'uTime', 'uSunCol', 'uAmb', 'uFogCol', 'uFogDen', 'uMist', 'uGloom', 'uCSh', 'uRain', 'uSky', 'uSkyK', 'uFP', 'uFSh', 'uBurn', 'uBurnK', 'uAsh']) s.uniforms[k] = U[k]; if (hook) hook(s); }; m.customProgramCacheKey = () => hook ? hook.key || hook.toString() : 'base'; return m; };
 
   // illumination flares: the same falloff as the scene's point lights, for shaders that light themselves
   G.BURNLIB = 'uniform vec4 uBurn[3];uniform float uBurnK[3];uniform vec4 uAsh;float burnAt(vec2 q,float j){float b=smoothstep(11.,6.,min(distance(q,uAsh.xy),distance(q,uAsh.zw))+j*.5)*.9;for(int i=0;i<3;i++){vec2 a=uBurn[i].xy,d=uBurn[i].zw-a;float t=clamp(dot(q-a,d)/max(dot(d,d),.01),0.,1.);b=max(b,smoothstep(16.,9.,distance(q,a+d*t)+j)*uBurnK[i]);}return b;}';
-  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 gFK=vec3(1.);\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;float d=max(length(v),i>1?5.:1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*gFK[i]*pow(d,i>1?-1.6:-1.25)*(i>1?2.6:1.)*w*w*max(dot(n,v/d)*(1.-wrap*(i>1?.35:1.))+wrap*(i>1?.35:1.),0.)*.3183);}return s;}
-  vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.022+pow(a,k*.5)*.0014+pow(a,k*.10)*.00022);}return s;}`;
+  G.FLARELIB = `uniform vec4 uFP[3];\n#ifndef FLN\n#define FLN 3\n#endif\nvec3 gFK=vec3(1.);\nvec3 flareAt(vec3 P,vec3 n,float wrap){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){if(uFP[i].w<=0.)continue;vec3 v=uFP[i].xyz-P;float d=max(length(v),i>1?5.:1.);float w=clamp(1.-pow(d/260.,4.),0.,1.);s+=(i>1?vec3(1.05,.50,.17):vec3(1.,.80,.55))*(uFP[i].w*gFK[i]*pow(d,i>1?-1.6:-1.25)*(i>1?2.6:1.)*w*w*max(dot(n,v/d)*(1.-wrap*(i>1?.35:1.))+wrap*(i>1?.35:1.),0.)*.3183);}return s;}
+  vec3 flareGlint(vec3 P,vec3 R,float k){vec3 s=vec3(0.);for(int i=0;i<FLN;i++){if(uFP[i].w<=0.)continue;vec3 v=uFP[i].xyz-P;vec3 q=R-normalize(v);q.y*=.30;float a=max(1.-dot(q,q)*.5,0.);s+=(i>1?vec3(1.,.40,.10)*.45:vec3(1.,.86,.64)*.7)*uFP[i].w*(pow(a,k*4.)*.014+pow(a,k*.5)*.0005+pow(a,k*.10)*.00012);}return s;}`;
   G.NOISE = NOISE; G.SKYFN = SKYFN;
   const river = G.river, height = G.h, camps = G.camps, bridge = { x: river(4), z: 4 };
 
@@ -136,7 +139,7 @@
 
     // ---------- moods ----------
     let pm = null; const envS = new THREE.Scene(); envS.add(new THREE.Mesh(sky.geometry, skyMat));
-    G.setMood = (name, renderer) => { const m = G.moods[name]; G.mood = m; G.moodName = name; const v = U.uSun.value.set(...m.sun).normalize(), L = Math.max(...m.sunL), hv = new THREE.Vector3(...m.skyK).multiplyScalar(.55);
+    G.setMood = (name, renderer) => { if (U.uReflOn) U.uReflOn.value = 0; /* the mirror must not show the last mission's light */ const m = G.moods[name]; G.mood = m; G.moodName = name; const v = U.uSun.value.set(...m.sun).normalize(), L = Math.max(...m.sunL), hv = new THREE.Vector3(...m.skyK).multiplyScalar(.55);
       U.uSky.value = G.tex['sky_' + m.sky]; for (const k in G.tex) if (k.startsWith('sky_') && k !== 'sky_' + m.sky) G.tex[k].dispose(); U.uSkyK.value.set(...m.skyK); U.uSunCol.value.setRGB(...m.sunL.map(c => c / L)).multiplyScalar(m.stars ? .5 : 1); U.uGlow.value = m.glow; U.uDisc.value = m.disc ? Math.cos(m.disc * Math.PI / 180) : 2; U.uStars.value = m.stars; U.uFogCol.value.setRGB(hv.x, hv.y, hv.z); U.uFogSun.value.copy(U.uFogCol.value); U.uFogDen.value = m.den; U.uAmb.value = m.amb; U.uWater.value.set(m.water); U.uRain.value = m.rain; U.uMist.value = m.mist; U.uGloom.value = m.gloom || 0; U.uCSh.value = m.csh; U.uWind.value = m.wind;
       U.uSunL.value.setRGB(...m.sunL); U.uHemS.value.setRGB(...m.hemS); U.uHemG.value.setRGB(...m.hemG); U.uAmbL.value.setRGB(...m.hemS).lerp(U.uHemG.value, .25); rain.visible = !!m.rain; for (const b of G.bladeMats) b.color.setScalar(m.stars ? .10 : m.rain ? .6 : 1);
       sun.color.setRGB(...m.sunL.map(c => c / L)); sun.intensity = L * Math.PI; hemi.color.setRGB(...m.hemS); hemi.groundColor.setRGB(...m.hemG); hemi.intensity = Math.PI; G.lightDir = v.clone(); if (v.y < .2) { G.lightDir.y = .2; G.lightDir.normalize(); } G.bakeFar(renderer);
