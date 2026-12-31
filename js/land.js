@@ -2,8 +2,17 @@
 {
   const { clamp, lerp, smooth, fbm, noise } = G;
   const river = G.river = z => 46 * Math.sin(z * .0095) + 22 * Math.sin(z * .021 + 1.3);
-  G.camps = [{ x: 86, z: 14, a: .4 }, { x: -72, z: -20, a: 2.2 }, { x: -26, z: 152, a: 4 }, { x: 18, z: -168, a: 1.2 }];
-  const N = 1024, S = 512, ON = 512, OS = 4800; let HI, HO, JU, ED, PL, DI, PA, PI;
+  G.camps = [{ x: 86, z: 14, a: .4 }, { x: -72, z: -20, a: 2.2 }, { x: -26, z: 152, a: 4 }, { x: 18, z: -168, a: 1.2 }, { x: -118, z: 34, a: .05 }];
+  const TOWN = G.town = G.camps[4], TW = 55, TD = 47; // half as long and half as wide as the ground levelled for it
+  // the ways between the camps, a point every 7 m or so, in tenths of a metre: x, z, x, z. w: half width. cart: two wheel ruts, or else a footpath
+  const TRAILS = [
+    { w: 1.6, cart: 1, p: [919,-108,945,-172,965,-239,968,-308,971,-378,989,-445,1005,-512,1017,-581,1041,-646,1075,-706,1112,-765,1137,-830,1134,-899,1125,-968,1129,-1037,1151,-1103,1173,-1169,1187,-1238,1200,-1306,1215,-1374,1242,-1438,1280,-1496,1319,-1554,1352,-1615,1373,-1681,1375,-1750,1371,-1820,1381,-1889,1401,-1955,1428,-2019,1450,-2085,1464,-2153,1480,-2221,1496,-2289] },
+    { w: 1.6, cart: 1, p: [792,382,757,444,733,511,728,582,722,652,700,720,680,788,663,857,634,922,599,984,567,1046,550,1115,544,1186,535,1256,538,1327,569,1390,600,1454,627,1520,655,1585,674,1653,689,1723,722,1785,764,1842,793,1907,793,1978,790,2049,811,2116,853,2173,900,2227,937,2287,961,2354] },
+    { w: 1.55, cart: 1, p: [-477,-128,-412,-103,-341,-99,-271,-99,-203,-82,-135,-64,-65,-51,1,-27,65,1,133,20,203,33,271,48,340,62,411,64,481,59,549,74,612,105] },
+    { w: 1.5, cart: 1, p: [-2484,115,-2431,162,-2373,203,-2304,216,-2233,213,-2163,218,-2099,249,-2045,295,-1993,342,-1933,380,-1864,378,-1802,343,-1739,311,-1672,289,-1606,262,-1552,216,-1504,164,-1452,115,-1390,82,-1320,78,-1249,81,-1179,70,-1116,39,-1061,-6,-1005,-49,-942,-83] },
+    { w: 0.95, cart: 0, p: [-591,-418,-555,-478,-528,-544,-505,-610,-466,-669,-413,-717,-354,-755,-297,-797,-259,-856,-243,-925,-232,-995,-215,-1063,-171,-1118,-119,-1166,-76,-1221,-57,-1289,-45,-1359,-13,-1422,30,-1478] },
+    { w: 0.95, cart: 0, p: [-654,42,-635,110,-606,173,-575,236,-558,303,-556,373,-569,442,-583,510,-567,578,-532,638,-490,694,-451,751,-435,818,-440,888,-435,958,-402,1018,-357,1072,-325,1134,-315,1203,-308,1272] }];
+  const N = 1024, S = 512, ON = 512, OS = 4800; let HI, HO, JU, ED, PL, DI, PA, PI, PX, PW, PK;
   // plot kinds, from the baked map: 0 mirror water, 1 seedlings in water, 2 green rice, 3 ripe rice, 4 fallow mud, -1 not a paddy
   const at = (a, n, s, x, z) => { const u = clamp((x / s + .5) * n - .5, 0, n - 1.001), v = clamp((z / s + .5) * n - .5, 0, n - 1.001), i = u | 0, j = v | 0, p = u - i, q = v - j, k = j * n + i; return (a[k] * (1 - p) + a[k + 1] * p) * (1 - q) + (a[k + n] * (1 - p) + a[k + n + 1] * p) * q; };
   const inside = (x, z) => Math.abs(x) < 255 && Math.abs(z) < 255;
@@ -11,6 +20,55 @@
   G.jungle = (x, z) => inside(x, z) ? at(JU, N, S, x, z) : 1;
   G.plot = (x, z) => { if (!inside(x, z)) return null; const k = ((z / S + .5) * N | 0) * N + ((x / S + .5) * N | 0), c = PL[k]; return c < 30 ? null : { kind: Math.min(4, (c - 40) / 40 | 0), rnd: ((c - 40) % 40) / 24, edge: ED[k] / 255 * 4, id: PI[k], ang: PA[k] / 256 * Math.PI }; };
   G.dirt = (x, z) => inside(x, z) ? at(DI, N, S, x, z) / 255 : 0;
+  // metres from the middle of the nearest path, 9 where there is none
+  G.path = (x, z) => inside(x, z) ? Math.abs(at(PX, N, S, x, z)) : 9;
+  // PX: metres to the left or right of the middle. PW: how worn. PK: how much of a track it still is, which dies away inside a camp. Where a path meets a stream its banks are cut down to a ford
+  const layTrails = () => {
+    const n = N * N, m = S / N, bx = river(4); PX = new Float32Array(n).fill(9); PW = new Float32Array(n); PK = new Float32Array(n); G.trails = [];
+    for (const { w, cart, p } of TRAILS) {
+      const k = []; for (let i = 0; i < p.length; i += 2) k.push([p[i] / 10, p[i + 1] / 10]);
+      // on into the camp at either end, nearly to the middle
+      for (const e of [0, 1]) { const q = e ? k[k.length - 1] : k[0]; for (const c of G.camps) { const r = Math.hypot(q[0] - c.x, q[1] - c.z); if (r > 30) continue; for (const d of [18, 11, 5]) { const v = [c.x + (q[0] - c.x) * d / r, c.z + (q[1] - c.z) * d / r]; e ? k.push(v) : k.unshift(v); } } }
+      const line = [], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+      for (let i = 0; i + 1 < k.length; i++) { const a = k[Math.max(0, i - 1)], b = k[i], c = k[i + 1], d = k[Math.min(k.length - 1, i + 2)], s = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / .7); for (let j = 0; j < s; j++) line.push([cr(a[0], b[0], c[0], d[0], j / s), cr(a[1], b[1], c[1], d[1], j / s)]); }
+      let s = 0; line.forEach((q, i) => { if (i) s += Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]); q[2] = s; const c = Math.min(...G.camps.map(c => Math.hypot(q[0] - c.x, q[1] - c.z))); q[3] = smooth(13, 25, c); q[4] = w * (.84 + .5 * (fbm(s * .06 + w * 50, cart * 9 + 2, 3) - .18)); });
+      const wet = line.filter(q => G.h(q[0], q[1]) < .15 && Math.hypot(q[0] - bx, q[1] - 4) > 32); for (const q of line) q[5] = Math.min(...wet.map(v => Math.abs(v[2] - q[2])), 99);
+      G.trails.push({ w, cart, line });
+      const cut = new Map(), R = 5; for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, I = v => (v / S + .5) * N - .5;
+        for (let gz = Math.max(0, Math.ceil(I(Math.min(a[1], b[1]) - R))); gz <= Math.min(N - 1, I(Math.max(a[1], b[1]) + R)); gz++) for (let gx = Math.max(0, Math.ceil(I(Math.min(a[0], b[0]) - R))); gx <= Math.min(N - 1, I(Math.max(a[0], b[0]) + R)); gx++) {
+          const x = ((gx + .5) / N - .5) * S, z = ((gz + .5) / N - .5) * S, u = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l)), ex = x - a[0] - dx * u, ez = z - a[1] - dz * u, d = Math.hypot(ex, ez), id = gz * N + gx, o = cut.get(id); if (d > R || o && o[0] <= d) continue; cut.set(id, [d, dx * ez - dz * ex < 0 ? -d : d, lerp(a[4], b[4], u), lerp(a[3], b[3], u), lerp(a[5], b[5], u)]); } }
+      for (const [id, [d, sd, hw, kp, fd]] of cut) { const x = ((id % N + .5) / N - .5) * S, z = ((id / N | 0) + .5) / N * S - S / 2, bite = (noise(x * .8 + 5, z * .8) - .5) * .5, k = PL[id] >= 30 ? 0 : smooth(hw + .65, hw - .35, d + bite);
+        if (d < Math.abs(PX[id])) { PX[id] = sd; PK[id] = kp * (cart ? 1 : -1); } PW[id] = Math.max(PW[id], k);
+        if (PL[id] < 30 && HI[id] > .1) { HI[id] -= .13 * k * kp * smooth(.8, 1.6, HI[id]); if (fd < 14) HI[id] = lerp(HI[id], Math.min(HI[id], .12 + Math.max(0, fd - .5) * .21), smooth(hw + 2.6, hw + .2, d)); } }
+    }
+    // the map came with paths of its own, wide and all alike. Only the camps' round patches are kept, for wearCamps to cut to shape
+    for (let i = 0; i < n; i++) { const x = ((i % N + .5) / N - .5) * S, z = ((i / N | 0) + .5) / N * S - S / 2; if (G.camps.every(c => Math.hypot(x - c.x, z - c.z) > 22)) DI[i] = PW[i] * 235; }
+  };
+  // the map came with a crop picked blindly for every plot, which looked like a chequerboard. Neighbours flood, plant and cut together, so here some plots are joined
+  // into bigger ones, the bank between them levelled, and crops are dealt out in the order of the season: fallow, ripe, green, seedlings, open water. Next to ripe rice the green is already yellowing
+  const layFarms = () => {
+    const n = N * N, id = new Int32Array(n), st = new Int32Array(n), P = [], R = G.seeded(77), m = S / N;
+    for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || id[s0]) continue; const k = P.length + 1; let t = 0, e = 0, x = 0, z = 0, y = 0, w = 0; st[t++] = s0; id[s0] = k; while (e < t) { const q = st[e++]; x += q % N; z += q / N | 0; if (ED[q] > 90) { y += HI[q]; w++; } for (const o of [q - 1, q + 1, q - N, q + N]) if (PL[o] === c && !id[o]) { id[o] = k; st[t++] = o; } } P.push({ up: P.length, a: t, x: x / t, z: z / t, y: w ? y / w : HI[s0], n: 1, w }); }
+    const side = new Map(); for (let q = 0; q < n - N; q++) if (id[q]) for (const o of [q + 1, q + N]) if (id[o] && id[o] !== id[q]) { const a = Math.min(id[q], id[o]) - 1, b = Math.max(id[q], id[o]) - 1, k = a * 4096 + b; side.set(k, (side.get(k) || 0) + 1); }
+    const top = i => { while (P[i].up !== i) i = P[i].up; return i; };
+    for (const [k, len] of [...side].map(v => [R(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1])) { const i = top(k / 4096 | 0), j = top(k % 4096); if (i === j) continue; const a = P[i], b = P[j], t = a.a + b.a; if (R() > .62 || !a.w || !b.w || Math.abs(a.y - b.y) > .22 || a.n + b.n > 4 || t * m * m > 1000 || len < .7 * Math.sqrt(Math.min(a.a, b.a))) continue;
+      for (const v of ['x', 'z', 'y']) a[v] = (a[v] * a.a + b[v] * b.a) / t; a.a = t; a.n += b.n; b.up = i; }
+    const own = P.map((p, i) => top(i)), L = P.filter((p, i) => p.up === i); for (const p of L) { const x = p.x * m - S / 2, z = p.z * m - S / 2; p.v = fbm(x * .013 + 3.7, z * .013 + 8.2, 2) + (R() - .5) * .16 + .16 * smooth(100, 25, Math.abs(x - river(z))); /* the low ground by the river is flooded first */ p.near = new Set(); } L.sort((a, b) => a.v - b.v);
+    for (const k of side.keys()) { const a = P[own[k / 4096 | 0]], b = P[own[k % 4096]]; if (a !== b) { a.near.add(b); b.near.add(a); } }
+    const to = [[4, .08], [3, .18], [2, .60], [1, .83], [0, 1.01]]; L.forEach((p, i) => { const u = (i + .5) / L.length, k = to.findIndex(t => u < t[1]), lo = k ? to[k - 1][1] : 0; let r = to[k][0] === 2 ? Math.round(23 * clamp(1 - (u - lo) / (to[k][1] - lo) + (R() - .5) * .25)) : R() * 24 | 0;
+      // two plots side by side may not carry the same number, or they would be taken for one
+      const used = new Set([...p.near].map(o => o.c)); for (let q = 0; q < 24; q++) { p.c = 40 + to[k][0] * 40 + (r + q) % 24; if (!used.has(p.c)) break; } });
+    // how far in from the edge every cell now is, in cells: once down the map and once back up
+    const D = new Float32Array(n); for (let q = 0; q < n; q++) { if (id[q]) id[q] = own[id[q] - 1] + 1; D[q] = 99; }
+    for (let q = N + 1; q < n - N - 1; q++) { const k = id[q]; if (!k) continue; for (const [o, d] of [[-1, 1], [1, 1], [-N, 1], [N, 1]]) if (id[q + o] !== k) D[q] = .5; for (const [o, d] of [[-1, 1], [-N, 1], [-N - 1, 1.41], [-N + 1, 1.41]]) if (id[q + o] === k) D[q] = Math.min(D[q], D[q + o] + d); }
+    for (let q = n - N - 2; q > N; q--) { const k = id[q]; if (!k) continue; for (const [o, d] of [[1, 1], [N, 1], [N + 1, 1.41], [N - 1, 1.41]]) if (id[q + o] === k) D[q] = Math.min(D[q], D[q + o] + d);
+      const p = P[k - 1]; PL[q] = p.c; if (p.n < 2) continue; const d = D[q] * m, was = ED[q], now = Math.min(255, d / 4 * 255); if (now > was) ED[q] = now; const f = smooth(.5, 1.1, d); HI[q] = lerp(HI[q], p.y, f); JU[q] *= 1 - f; }
+  };
+  // the town stands on level ground: every paddy it reaches is filled in, and the scrub cleared
+  const layTown = () => { const n = N * N, m = S / N, ca = Math.cos(TOWN.a), sa = Math.sin(TOWN.a), out = i => { const x = ((i % N + .5) / N - .5) * S - TOWN.x, z = ((i / N | 0) + .5) / N * S - S / 2 - TOWN.z; return Math.max(Math.abs(x * ca + z * sa) - TW, Math.abs(z * ca - x * sa) - TD); }, st = []; let y = 0, k = 0;
+    for (let i = 0; i < n; i++) if (out(i) < 0) { y += Math.max(.9, HI[i]); k++; if (PL[i] >= 30) st.push(i); } y /= k;
+    while (st.length) { const q = st.pop(), c = PL[q]; if (c < 30) continue; PL[q] = 0; ED[q] = 0; for (const o of [q - 1, q + 1, q - N, q + N]) if (PL[o] === c) st.push(o); }
+    for (let i = 0; i < n; i++) { const d = out(i); if (d > 12) continue; const f = smooth(12, 0, d); HI[i] = lerp(HI[i], y + .12, f * smooth(-.4, .5, HI[i])); JU[i] *= 1 - smooth(9, -2, d); } };
   G.wetAt = (x, z) => { const p = G.plot(x, z); return G.h(x, z) < .1 || !!p && p.kind < 2 && p.edge > .9; };
   G.isOpen = (x, z) => G.h(x, z) > .7 && Math.hypot(x, z) < 225;
 
@@ -18,8 +76,10 @@
   G.pixels = pixels;
   G.prepLand = async () => {
     const [h, f, o] = await Promise.all(['land_h', 'land_f', 'land_o'].map(pixels)), n = N * N; HI = new Float32Array(n); JU = new Float32Array(n); ED = new Uint8Array(n); PL = new Uint8Array(n); DI = new Uint8Array(n); HO = new Float32Array(ON * ON);
-    for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; } G.wearCamps(DI, N, S);
+    for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; }
     for (let i = 0; i < ON * ON; i++) HO[i] = (o.data[i * 4] * 256 + o.data[i * 4 + 1]) / 65535 * 600 - 8;
+    layTown(); layTrails(); G.wearCamps(DI, N, S, PW);
+    layFarms();
     // which way each plot lies: the bunds give two directions a right angle apart, the long side picks one. Rows of rice follow it
     PA = new Uint8Array(n); PI = new Uint16Array(n); G.plots = []; const st = new Int32Array(n); for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || PI[s0]) continue; const id = G.plots.length + 1; let t = 0, e = 0, C = 0, D = 0, mx = 0, mz = 0, xx = 0, zz = 0, xz = 0; st[t++] = s0; PI[s0] = id; while (e < t) { const k = st[e++], i = k % N, j = k / N | 0; mx += i; mz += j; if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { const gx = ED[k + 1] - ED[k - 1], gz = ED[k + N] - ED[k - N], m = gx * gx + gz * gz; if (m > 200 && ED[k] < 250) { const x2 = (gx * gx - gz * gz) / m, y2 = 2 * gx * gz / m; C += x2 * x2 - y2 * y2; D += 2 * x2 * y2; } for (const q of [k - 1, k + 1, k - N, k + N]) if (PL[q] === c && !PI[q]) { PI[q] = id; st[t++] = q; } } }
       mx /= t; mz /= t; let r = 0; for (let q = 0; q < t; q++) { const x = st[q] % N - mx, z = (st[q] / N | 0) - mz; xx += x * x; zz += z * z; xz += x * z; r = Math.max(r, x * x + z * z); } const a = Math.atan2(D, C) / 4, l = Math.atan2(2 * xz, xx - zz) / 2; let g = Math.abs(Math.cos(a - l)) > .707 ? a : a + Math.PI / 2; g = (g + 2 * Math.PI) % Math.PI; const b = Math.round(g / Math.PI * 256) & 255; for (let q = 0; q < t; q++) PA[st[q]] = b; G.plots.push({ id, kind: Math.min(4, (c - 40) / 40 | 0), x: ((mx + .5) / N - .5) * S, z: ((mz + .5) / N - .5) * S, r: Math.sqrt(r) * S / N + .5, ang: b / 256 * Math.PI, area: t * (S / N) ** 2 }); }
@@ -43,6 +103,7 @@
     const U = G.U, half = THREE.DataUtils.toHalfFloat;
     { const d = new Uint16Array(N * N * 4); for (let i = 0; i < N * N; i++) { d[i * 4] = half(HI[i]); d[i * 4 + 1] = half(ED[i] / 255 * 4); d[i * 4 + 2] = half(DI[i] / 255); d[i * 4 + 3] = half(JU[i]); } const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uLand = { value: t }; }
     { const d = new Uint8Array(N * N * 2); for (let i = 0; i < N * N; i++) { d[i * 2] = PL[i]; d[i * 2 + 1] = PA[i]; } const t = new THREE.DataTexture(d, N, N, THREE.RGFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; U.uPlot = { value: t }; }
+    { const d = new Uint16Array(N * N * 2); for (let i = 0; i < N * N; i++) { d[i * 2] = half(PX[i]); d[i * 2 + 1] = half(PK[i]); } const t = new THREE.DataTexture(d, N, N, THREE.RGFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uPath = { value: t }; }
     U.uGC = { value: G.gndC }; U.uGN = { value: G.gndN }; U.uCan = { value: null }; U.uFar = { value: null }; U.uRefl = { value: null }; U.uReflM = { value: new THREE.Matrix4() }; U.uReflOn = { value: 0 }; U.uFocus = { value: new THREE.Vector3() }; U.uWave = { value: G.tex.wave_n };
 
     // ---------- shared water look ----------
@@ -71,10 +132,10 @@
       const u = x / m, v = z / m, on = r => { const R = far(r) / l; return G.h(u * R, v * R); }, r0 = a < 0 ? 255.4 : rings[a], d0 = far(r0), t = (D - d0) / (far(rings[b]) - d0); return lerp(on(r0), on(rings[b]), t); };
 
     const mat = G.mat(new THREE.MeshLambertMaterial({}), function landHook(s) {
-      for (const k of ['uLand', 'uPlot', 'uGC', 'uGN', 'uCan', 'uFar', 'uRefl', 'uReflM', 'uReflOn', 'uFocus', 'uWave', 'uGlow', 'uFlash', 'uSunL', 'uAmbL']) s.uniforms[k] = U[k];
+      for (const k of ['uLand', 'uPlot', 'uPath', 'uGC', 'uGN', 'uCan', 'uFar', 'uRefl', 'uReflM', 'uReflOn', 'uFocus', 'uWave', 'uGlow', 'uFlash', 'uSunL', 'uAmbL']) s.uniforms[k] = U[k];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNw=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
+        varying vec3 vW,vNw;uniform sampler2D uLand,uPlot,uPath,uCan,uFar;uniform mediump sampler2DArray uGC,uGN;uniform float uRain,uFlash,uGlow;uniform vec3 uFocus,uSunL,uAmbL;
         vec3 gNw;float gWet,gOcc,gFarS;${G.NOISE}
         // treetops from above: how domed, which way the dome leans, and a number for each tree
         vec4 crowns(vec2 p){vec2 i=floor(p);vec4 b=vec4(-1.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 c=i+vec2(x,y);float r=h21(c),s=.62+.42*fract(r*57.3);vec2 d=(p-c-.2-.6*vec2(r,fract(r*91.7)))/s;float h=(1.-dot(d,d))*s;if(h>b.x)b=vec4(h,d,fract(r*13.7));}return b;}${G.BURNLIB}`).replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${G.SKYFN}${WATER}${G.FLARELIB}
@@ -90,7 +151,7 @@
         // far hills are treetops and nothing else: none of the soil below would be seen
         if(in_||gNear||hill<1.||vW.y<=1.4){
         float mac=fb(q*.031),mic=vn(q*.37),steep=1.-gNw.y;float wj=smoothstep(.25,.7,L.a+(mid-.5)*.5);
-        float wd=smoothstep(.28,.72,L.b+(mid-.5)*.7)*smoothstep(.0,.2,L.b);
+        float wd=L.b<=0.?0.:smoothstep(.28,.72,L.b+(mid-.5)*.34+(vn(q*1.7)-.5)*.46+(vn(q*5.1)-.5)*.34)*smoothstep(.0,.2,L.b);
         float wm=max(smoothstep(1.7,.5,vW.y+(mid-.5)*1.2),smoothstep(.16,.34,steep)*step(vW.y,4.));if(!in_)wm=smoothstep(1.4,.3,vW.y);
         // is this a paddy, and are we so far inside it that the open ground round it does not show?
         float code=pc.r*255.;bool pad=code>30.&&L.g>.35;float kind=9.,ed=0.,inn=0.;if(pad){kind=floor((code-40.)/40.);ed=L.g+(mic-.5)*.22+(vn(q*1.45+5.)-.5)*.26+(vn(q*4.7)-.5)*.10;inn=kind<1.5?smoothstep(.86-fp*.25,.93+fp*.25,ed):smoothstep(.74,1.,ed);}
@@ -99,13 +160,26 @@
         vec2 nG=vec2(0.),nL=nG,nM=nG,nD=nG,nR=nG;vec4 g=vec4(0.),l=g,m=g,d=g;if(!full||kind>3.5)g=layIf(0.,q,gX.xz,gY.xz,5.,mic,nG);if((wj>0.||steep>.10&&vW.y<6.)&&!full)l=layIf(1.,q,gX.xz,gY.xz,4.6,mic,nL);if(muddy||wm>0.&&!full)m=layIf(2.,q,gX.xz,gY.xz,7.,mic,nM);if((wd>0.||worn>0.)&&(!full||kind>3.5))d=layIf(3.,q,gX.xz,gY.xz,6.5,mic,nD);
         float dry=smoothstep(.42,.68,mac*.7+mid*.3);vec3 cg=g.rgb*mix(vec3(.86,.98,.8),vec3(1.62,1.24,.98),dry)*(.72+.56*mid);
         vec3 cl=l.rgb*mix(vec3(.62,.72,.5),vec3(.95,.95,.8),mid),cm=m.rgb*mix(vec3(.85),vec3(1.12,1.06,.95),mid),cd=d.rgb*(.62+.5*mid)*vec3(.92,.86,.82);
+        // where most feet go the red is worn off it and it lies pale and dusty
+        if(wd>0.)cd=mix(cd,dot(cd,vec3(.36,.44,.2))*vec3(1.42,1.02,.70),.25+.5*smoothstep(.35,.65,fb(q*.19+31.)));
         float grit=1.;
         vec4 w=vec4(1.,wj*1.6,wm*2.4,wd*2.2);w*=vec4(.3+g.a,.3+l.a,.3+m.a,.4+d.a);w.x*=(1.-wj*.8)*(1.-wm)*(1.-wd);w=max(w-max(max(w.x,w.y),max(w.z,w.w))*.45,0.);w/=max(w.x+w.y+w.z+w.w,1e-5);grit=dot(w,vec4(g.a,l.a,m.a,d.a));
         { // open ground: tussocks, straw and worn earth, so it never reads as lawn from the air
           float tu=vn(q*.85+3.)*.5+vn(q*2.1)*.32+vn(q*5.3)*.18,pt=fb(q*.055+20.);cg*=mix(.52,1.32,smoothstep(.30,.68,tu));cg=mix(cg,dot(cg,vec3(.4))*vec3(1.45,1.12,.55),smoothstep(.46,.70,pt+(tu-.5)*.5)*.55);cg=mix(cg,cd*.85,worn*.55);}
         c=cg*w.x+cl*w.y+cm*w.z+cd*w.w;vec2 nn=nG*w.x*.8+nL*w.y+nM*w.z*1.2+nD*w.w*1.2;
+        // paths: two wheel ruts with a green strip between them, or one smooth hollow where people walk in file
+        if(in_&&wd>0.&&!full){vec2 pt=texture2D(uPath,uv).rg;float kc=max(pt.g,0.)*wd,kf=max(-pt.g,0.)*wd;if(kc+kf>.01){
+          float ax=pt.r+(vn(q*.45+60.)-.5)*.34,aa=abs(ax),e=.5/${S}.;vec2 ac=vec2(texture2D(uPath,uv+vec2(e,0.)).r-texture2D(uPath,uv-vec2(e,0.)).r,texture2D(uPath,uv+vec2(0.,e)).r-texture2D(uPath,uv-vec2(0.,e)).r);ac/=max(length(ac),.2);
+          // too thin to draw from far off, a rut is spread wider and fainter instead, so it never crawls
+          float rw=max(.21,fp*.8),t=(aa-.76)/rw,dep=.55+.65*vn(q*.31+13.),rut=exp(-t*t)*.21/rw*dep*kc,rim=exp(-pow((aa-1.12)/max(.16,fp*.8),2.))*min(1.,.16/max(fp*.8,.01))*kc;
+          float mane=smoothstep(.50+fp,.16-fp*.2,aa)*kc*smoothstep(.30,.48,fb(q*.16+3.)+(vn(q*3.1)-.5)*.40);
+          float mid2=exp(-ax*ax*3.2)*kf;
+          c=mix(c,c*vec3(1.22,1.20,1.14),clamp(rim*.8+mid2,0.,1.));c=mix(c,cg*.95,mane*.80);c*=1.-min(rut*.52,.7);
+          float sl=(rut*t*.62*sign(ax)+ax*mid2*.35)*smoothstep(.5,.15,fp);nn=nn*(1.-.4*max(mid2,min(rut,1.)))+vec2(-ac.x,ac.y)*sl;
+          // rain lies in the ruts where the ground is low
+          float pu=smoothstep(.0,.10,fb(q*.17+77.+sign(ax)*9.)+(vn(q*1.6)-.5)*.16-mix(.66,.47,uRain))*smoothstep(.40,.80,rut+(vn(q*3.7)-.5)*.55);c*=1.-.45*pu;gWet=max(gWet,pu*mix(.55,.8,uRain));}}
         // damp and darker toward the waterline
-        c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=smoothstep(.45,.0,vW.y)*.6;
+        c*=mix(1.,.5,smoothstep(.75,.02,vW.y));gWet=max(gWet,smoothstep(.45,.0,vW.y)*.6);
         // cut banks: rain grooves down the face, bedding bands, a dark undercut below the turf
         {float bank=smoothstep(.10,.30,steep)*step(vW.y,6.);if(bank>.01&&!full){
           // the face is textured from the side, whichever way it looks, and never from above, which would drag every grain down it
@@ -128,7 +202,7 @@
             float weed=rn>.3&&rn<.7?smoothstep(.62,.70,fb(q*.13+rn*77.)*.7+vn(q*1.9)*.3)*smoothstep(1.9,.9,ed+vn(q*.4)*1.2)*.75:0.;cov=max(cov,weed);if(cov>0.)r=layIf(4.,q,gX.xz,gY.xz,4.,mic,nR);fc=mix(fc,mix(r.rgb*vec3(1.05,1.10,.66),vec3(.070,.098,.024),.45),cov);gWet*=1.-cov*.72;}
           else if(kind<2.5){fc=r.rgb*mix(vec3(.98,1.02,.66),vec3(1.34,1.18,.70),rn)*(.75+.5*mid);fn=nR;float pat=fb(q*.055+rn*50.);fc*=mix(vec3(.74,.80,.82),vec3(1.24,1.10,.88),smoothstep(.32,.68,pat));fc*=1.-(.5-.5*sin(rowc*14.96))*.34*smoothstep(150.,60.,dist);float thin=smoothstep(.40,.27,fb(q*.11+rn*17.)*.65+vn(q*.9)*.35);fc=mix(fc,vec3(.075,.062,.038),thin*.75);gWet=max(gWet,inn*thin*.75);}
           else if(kind<3.5){fc=(r.rgb*.55+dot(r.rgb,vec3(.5)))*vec3(1.28,.98,.42)*(.85+.4*mid);fn=nR;}
-          else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.3,1.05,.8),smoothstep(.45,.62,mid)*.7);fn=nM;}
+          else{fc=mix(cm*vec3(1.15,1.05,.95),cg*vec3(1.12,1.02,.8),smoothstep(.30,.58,mid*.6+vn(q*.55+rn*20.)*.4)*.9);fn=nM;}
           c=mix(c,fc,inn);nn=mix(nn,fn,inn);if(kind<1.5)gNw=normalize(mix(gNw,vec3(0.,1.,0.),inn*.96));}
         {float wr=uRain*(w.z+w.w*.8);c*=mix(vec3(1.),vec3(.82,.62,.50),wr*.8);gWet=max(gWet,wr*mix(.30,.70,smoothstep(.50,.36,mid)));}gWet*=1.-smoothstep(.06,.22,steep);
         // the hills: canopy colour shows between the trees

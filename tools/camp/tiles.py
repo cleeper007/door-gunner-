@@ -1,10 +1,10 @@
-# The ten surfaces the camps are built from, as one tall strip each for colour and relief: tex/camp_c.webp, tex/camp_n.webp
+# The thirteen surfaces the camps are built from, as one tall strip each for colour and relief: tex/camp_c.webp, tex/camp_n.webp
 #   python3 tiles.py ../../tex        about 15 seconds
 # Relief keeps the slope in red and green. Blue is how much is there: ragged straw and palm leaf have gaps, the rest is solid.
 # Every tile repeats, except that the hanging ones (fringe, palm) only repeat sideways: their top is the tied end and their bottom the loose ends.
 import sys, numpy as np, cv2; from PIL import Image
 from scipy.ndimage import gaussian_filter, distance_transform_edt as edt
-NAMES = ['thatch', 'fringe', 'mat', 'mud', 'bamboo', 'wood', 'cloth', 'palm', 'earth', 'plain']
+NAMES = ['thatch', 'fringe', 'mat', 'mud', 'bamboo', 'wood', 'cloth', 'palm', 'earth', 'plain', 'stucco', 'tile', 'tin']
 S, OUT = 1024, 512; R = np.random.default_rng(1968); Y, X = np.mgrid[0:S, 0:S] / S
 def noise(fx, fy, p=1.0, seed=0):       # smooth noise that repeats, about fx by fy lumps across the tile, from 0 to 1
     r = np.random.default_rng(seed + 77).normal(size=(S, S)); kx = np.fft.fftfreq(S) * S / fx; ky = np.fft.fftfreq(S) * S / fy; k = np.hypot(*np.meshgrid(kx, ky)); f = np.exp(-(k ** 2) / 2) + .35 * np.exp(-((k / 2.6) ** 2) / 2) * p + .15 * np.exp(-((k / 6) ** 2) / 2) * p; a = np.fft.ifft2(np.fft.fft2(r) * f).real; a -= a.mean(); return np.clip(.5 + a / (a.std() * 4.4), 0, 1)
@@ -63,6 +63,15 @@ def earth():
     a, b, f = noise(5, 5, seed=60), noise(22, 22, seed=61), noise(90, 90, seed=62); c = mix((.36, .215, .125), (.56, .37, .235), sm(.25, .75, b * .6 + f * .4)); c *= (.76 + .45 * a)[..., None]; return c, slope(a * 2 + b * 2.6 + f * .7, 3), None
 def plain():
     f, a = noise(120, 120, seed=70), noise(5, 5, seed=71); return np.repeat((.66 + .16 * f + .20 * (a - .5))[..., None], 3, 2), slope(f * .22 + a, 2), None
+# ---------- the town ----------
+def stucco():      # limewash over plaster: old coats showing through, hairline cracks, and here and there a scab that has come off down to the brick
+    big, mid, fine = noise(3, 3, seed=80), noise(14, 14, seed=81), noise(110, 110, seed=82); e = cells(6, 83); k = (1 - sm(.0008, .0036, e)) * sm(.50, .70, noise(4, 4, seed=84)); c = mix((.70, .68, .63), (.86, .845, .80), sm(.3, .7, big)); c *= (.90 + .10 * mid + .12 * (fine - .5))[..., None]
+    c = mix(c, (.60, .57, .50), sm(.56, .80, noise(7, 7, seed=85)) * .45); b = sm(.955, .975, noise(4, 4, seed=86) * .86 + mid * .14); row = np.floor(Y * 26); bx = (X * 11 + (row % 2) * .5) % 1; by = (Y * 26) % 1; j = np.minimum(sm(0, .06, bx) * sm(0, .06, 1 - bx), sm(0, .14, by) * sm(0, .14, 1 - by)); br = mix((.52, .47, .40), (.50, .34, .26), j) * (.75 + .5 * fine)[..., None]; c = mix(c, br, b); c = mix(c, (.34, .31, .27), k * .7); return c, slope(mid * .5 + fine * .10 - k * .5 - b * 1.1 + b * j * .5, 3), None
+def tile():      # clay roof tiles in courses, down the tile is down the roof
+    nx, ny = 12, 14; row = np.floor(Y * ny).astype(int); u = X * nx + (row % 2) * .5; col_ = np.floor(u).astype(int) % nx; u = u % 1; v = Y * ny % 1; r = np.random.default_rng(90); t = r.uniform(.70, 1.18, (ny, nx)); g = r.uniform(0, 1, (ny, nx)); c = mix((.44, .245, .165), (.55, .34, .235), g[row, col_]) * t[row, col_][..., None]; c = mix(c, (.25, .22, .18), sm(.45, .85, noise(5, 5, seed=91)) * .60); c = mix(c, (.33, .36, .22), sm(.62, .85, noise(11, 11, seed=92)) * .45); c *= (.82 + .34 * noise(90, 90, seed=93))[..., None]
+    gap = sm(0, .07, u) * sm(0, .07, 1 - u); lip = sm(0, .16, v); c *= (.35 + .65 * gap)[..., None] * (.42 + .58 * lip)[..., None]; h = np.sin(np.pi * u) ** .6 * .7 + v * 1.0; return c, slope(gaussian_filter(h, 1.6, mode='wrap'), 5), None
+def tin():      # corrugated iron, the ribs running down the roof, rusting from the laps and the nail holes
+    n = 16; w = np.sin(X * n * 2 * np.pi); lap = np.minimum(np.abs(Y - .5), np.minimum(Y, 1 - Y)); ru = sm(.42, .74, noise(9, 3, seed=95) * .62 + noise(40, 9, seed=96) * .25 + .22 * np.exp(-lap / .05)); c = mix((.50, .515, .52), (.66, .67, .665), noise(4, 8, seed=97)); c = mix(c, mix((.30, .15, .08), (.50, .27, .14), noise(60, 30, seed=98)), ru * .88); c *= (.78 + .24 * (w * .5 + .5))[..., None]; c *= (.55 + .45 * sm(.0, .008, np.abs(Y - .5)))[..., None]; return c, slope(w * 2.6 + noise(60, 60, seed=99) * .2, 3), None
 def make(n):
     global R; R = np.random.default_rng(1968 + NAMES.index(n)); return globals()[n]()
 if __name__ == '__main__':

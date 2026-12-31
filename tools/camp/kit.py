@@ -1,6 +1,6 @@
 # Shapes for the camps. Metres, y up, the ground at 0, and the front of a building faces +z.
 import numpy as np, math
-THATCH, FRINGE, MAT, MUD, BAMBOO, WOOD, CLOTH, PALM, EARTH, PLAIN, HANG, FLAG, EMBER = range(13)      # the first ten are the tiles; HANG and FLAG are cloth that moves, EMBER glows
+THATCH, FRINGE, MAT, MUD, BAMBOO, WOOD, CLOTH, PALM, EARTH, PLAIN, HANG, FLAG, EMBER, STUCCO, TILE, TIN = range(16)      # the first ten and the last three are the tiles; HANG and FLAG are cloth that moves, EMBER glows
 R = np.random.default_rng(7); A = np.array; rr = lambda a, b: float(R.uniform(a, b)); PARTS = []; MODELS = {}; GID = [0, None]
 def seed(n):
     R.bit_generator.state = np.random.default_rng(n).bit_generator.state
