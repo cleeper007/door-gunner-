@@ -14,10 +14,10 @@
   // light levels are in the same units as the rendered skies (tools/sky/sky.c): sunL = sunlight, hemS / hemG = light from above / below
   G.moods = {
     dusk: { sky: 'dusk', skyK: [1, .97, 1.0], sun: [-.30, .125, -1], disc: .85, sunL: [2.15, 1.30, .66], hemS: [.36, .42, .53], hemG: [.15, .125, .08], ray: .22, mist: .006, csh: .35, den: .00115, glow: .55, amb: 1, water: '#6b5334', exp: 1.2, sat: .98, stars: 0, rain: 0, wind: 1 },
-    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', exp: 1.18, sat: .99, stars: 0, rain: 0, wind: .8 },
+    haze: { sky: 'haze', skyK: [1, 1, 1], sun: [.55, .62, -.75], disc: .7, sunL: [2.35, 2.12, 1.76], hemS: [.42, .50, .63], hemG: [.15, .15, .09], ray: .12, mist: .006, csh: .5, den: .00125, glow: .4, amb: 1.05, water: '#76643f', cloud: 1, exp: 1.18, sat: .99, stars: 0, rain: 0, wind: .8 },
     monsoon: { sky: 'monsoon', skyK: [.80, .90, .95], sun: [.4, .7, -.6], disc: 0, sunL: [.26, .29, .30], hemS: [.40, .46, .49], hemG: [.10, .115, .085], ray: 0, mist: .010, csh: .15, den: .0030, glow: .08, gloom: 1, amb: .75, water: '#6a5b3c', exp: 1.26, stars: 0, rain: 1, wind: 2.5 },
     night: { sky: 'night', skyK: [.055, .085, .130], sun: [.35, .42, -.9], disc: .8, sunL: [.25, .34, .47], hemS: [.052, .074, .108], hemG: [.022, .028, .032], ray: .2, mist: .005, csh: .35, den: .0014, glow: .10, amb: .2, water: '#3b4238', exp: 1.5, sat: .62, stars: 1, rain: 0, wind: .7 },
-    dawn: { sky: 'dawn', skyK: [.92, .82, .90], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.24, sat: .98, stars: 0, rain: 0, wind: 1 }
+    dawn: { sky: 'dawn', skyK: [.94, .84, .82], sun: [.42, .062, -1], disc: 1.0, sunL: [2.2, .98, .42], hemS: [.37, .37, .47], hemG: [.14, .105, .075], ray: .28, mist: .011, csh: .35, den: .0014, glow: .7, amb: .9, water: '#5f4630', exp: 1.24, sat: .98, stars: 0, rain: 0, wind: 1 }
   };
 
   const NOISE = `
@@ -80,10 +80,16 @@
     // the sky is drawn last, just in front of the farthest depth there is. At exactly the farthest, a graphics card that rounds up leaves it black
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=vec4(p.xy,p.w*.99999,p.w);}',
-      fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
+      fragmentShader: `varying vec3 vD;uniform float uTime,uDisc,uStars,uFlash,uGlow,uCloud;uniform vec3 uSun,uSunCol;${NOISE}${FOGLIB}${SKYFN}
+      // heaped round puffs with creases between them
+      float puff(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*abs(vn(p)*2.-1.);p=mat2(.8,.6,-.6,.8)*p*2.07+vec2(17.1,9.2);a*=.52;}return s;}
       // the packed picture only has a few steps of deep blue to work with: where there is no cloud, the average of a ring of samples hides the edges between them. Each sample counts by how near it is to the middle one, so a cloud close by leaves no outline
       vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=c*.5;float w=.5;
-        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,skyLod(3.)).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
+        float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,skyLod(3.)).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;
+        // the picture is too small to hold the billows of a cloud: they are added here, lit from the side the sun is on. Only cloud is touched, which is whatever is not blue
+        float cl=uCloud*smoothstep(.62,.92,c.r/max(c.b,.01))*smoothstep(.06,.16,d.y);if(cl>.01){vec2 p=vec2(atan(d.x,d.z)*7.,d.y*11.),s=normalize(vec2(sin(atan(uSun.x,uSun.z)-atan(d.x,d.z)),.9))*.13;p+=(vec2(vn(p*.9+3.),vn(p*.9+11.))-.5)*.5;float a0=puff(p),a1=puff(p+s),big=vn(p*.55+5.);
+          c*=1.+cl*(clamp((a0-a1)*.55,-.10,.10)+(a0-.42)*.16+(big-.5)*.16);c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.985,1.,1.03),cl*.6);}
+        c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
       void main(){vec3 d=normalize(vD);vec3 c=skyFine(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
         if(uStars>0.&&d.y>0.)for(int i=0;i<2;i++){float k=i<1?95.:210.;vec2 g=vec2(atan(d.z,d.x)*k*.9,asin(d.y)*k),id=floor(g);float r=h21(id+float(i)*17.);vec2 j=vec2(h21(id+3.),h21(id+9.))*.6+.2;float st=step(.955,r)*smoothstep(i<1?.13:.2,.0,length((fract(g)-j)*vec2(max(cos(asin(d.y)),.2),1.)));c+=st*.30*(.35+1.5*pow(h21(id+5.),4.))*(.8+.2*sin(uTime*3.+r*900.))*smoothstep(.03,.35,d.y)*smoothstep(.075,.03,lum)*mix(vec3(1.,.9,.78),vec3(.8,.9,1.),h21(id+7.));}
         float disc=smoothstep(uDisc-.00004,uDisc+.00004,s)*step(uDisc,.99999);
@@ -140,7 +146,7 @@
     // ---------- moods ----------
     let pm = null; const envS = new THREE.Scene(); envS.add(new THREE.Mesh(sky.geometry, skyMat));
     G.setMood = (name, renderer) => { if (U.uReflOn) U.uReflOn.value = 0; /* the mirror must not show the last mission's light */ const m = G.moods[name]; G.mood = m; G.moodName = name; const v = U.uSun.value.set(...m.sun).normalize(), L = Math.max(...m.sunL), hv = new THREE.Vector3(...m.skyK).multiplyScalar(.55);
-      U.uSky.value = G.tex['sky_' + m.sky]; for (const k in G.tex) if (k.startsWith('sky_') && k !== 'sky_' + m.sky) G.tex[k].dispose(); U.uSkyK.value.set(...m.skyK); U.uSunCol.value.setRGB(...m.sunL.map(c => c / L)).multiplyScalar(m.stars ? .5 : 1); U.uGlow.value = m.glow; U.uDisc.value = m.disc ? Math.cos(m.disc * Math.PI / 180) : 2; U.uStars.value = m.stars; U.uFogCol.value.setRGB(hv.x, hv.y, hv.z); U.uFogSun.value.copy(U.uFogCol.value); U.uFogDen.value = m.den; U.uAmb.value = m.amb; U.uWater.value.set(m.water); U.uRain.value = m.rain; U.uMist.value = m.mist; U.uGloom.value = m.gloom || 0; U.uCSh.value = m.csh; U.uWind.value = m.wind;
+      U.uSky.value = G.tex['sky_' + m.sky]; for (const k in G.tex) if (k.startsWith('sky_') && k !== 'sky_' + m.sky) G.tex[k].dispose(); U.uSkyK.value.set(...m.skyK); U.uSunCol.value.setRGB(...m.sunL.map(c => c / L)).multiplyScalar(m.stars ? .5 : 1); U.uGlow.value = m.glow; U.uDisc.value = m.disc ? Math.cos(m.disc * Math.PI / 180) : 2; U.uStars.value = m.stars; U.uFogCol.value.setRGB(hv.x, hv.y, hv.z); U.uFogSun.value.copy(U.uFogCol.value); U.uFogDen.value = m.den; U.uAmb.value = m.amb; U.uWater.value.set(m.water); U.uRain.value = m.rain; U.uMist.value = m.mist; U.uGloom.value = m.gloom || 0; U.uCloud.value = m.cloud || 0; U.uCSh.value = m.csh; U.uWind.value = m.wind;
       U.uSunL.value.setRGB(...m.sunL); U.uHemS.value.setRGB(...m.hemS); U.uHemG.value.setRGB(...m.hemG); U.uAmbL.value.setRGB(...m.hemS).lerp(U.uHemG.value, .25); rain.visible = !!m.rain; for (const b of G.bladeMats) b.color.setScalar(m.stars ? .10 : m.rain ? .6 : 1);
       sun.color.setRGB(...m.sunL.map(c => c / L)); sun.intensity = L * Math.PI; hemi.color.setRGB(...m.hemS); hemi.groundColor.setRGB(...m.hemG); hemi.intensity = Math.PI; G.lightDir = v.clone(); if (v.y < .2) { G.lightDir.y = .2; G.lightDir.normalize(); } G.bakeFar(renderer);
       if (!pm) pm = new THREE.PMREMGenerator(renderer); if (G.envRT) G.envRT.dispose(); G.envRT = pm.fromScene(envS, .02, .1, 50); scene.environment = G.envRT.texture; };
