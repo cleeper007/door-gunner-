@@ -2,7 +2,8 @@
 {
   const { clamp, lerp, smooth, fbm, noise } = G;
   const river = G.river = z => 46 * Math.sin(z * .0095) + 22 * Math.sin(z * .021 + 1.3);
-  G.camps = [{ x: 86, z: 14, a: .4 }, { x: -72, z: -20, a: 2.2 }, { x: -26, z: 152, a: 4 }, { x: 18, z: -168, a: 1.2 }];
+  G.camps = [{ x: 86, z: 14, a: .4 }, { x: -72, z: -20, a: 2.2 }, { x: -26, z: 152, a: 4 }, { x: 18, z: -168, a: 1.2 }, { x: -118, z: 34, a: .05 }];
+  const TOWN = G.town = G.camps[4], TW = 55, TD = 47; // half as long and half as wide as the ground levelled for it
   // the ways between the camps, a point every 7 m or so, in tenths of a metre: x, z, x, z. w: half width. cart: two wheel ruts, or else a footpath
   const TRAILS = [
     { w: 1.6, cart: 1, p: [919,-108,945,-172,965,-239,968,-308,971,-378,989,-445,1005,-512,1017,-581,1041,-646,1075,-706,1112,-765,1137,-830,1134,-899,1125,-968,1129,-1037,1151,-1103,1173,-1169,1187,-1238,1200,-1306,1215,-1374,1242,-1438,1280,-1496,1319,-1554,1352,-1615,1373,-1681,1375,-1750,1371,-1820,1381,-1889,1401,-1955,1428,-2019,1450,-2085,1464,-2153,1480,-2221,1496,-2289] },
@@ -63,6 +64,11 @@
     for (let q = n - N - 2; q > N; q--) { const k = id[q]; if (!k) continue; for (const [o, d] of [[1, 1], [N, 1], [N + 1, 1.41], [N - 1, 1.41]]) if (id[q + o] === k) D[q] = Math.min(D[q], D[q + o] + d);
       const p = P[k - 1]; PL[q] = p.c; if (p.n < 2) continue; const d = D[q] * m, was = ED[q], now = Math.min(255, d / 4 * 255); if (now > was) ED[q] = now; const f = smooth(.5, 1.1, d); HI[q] = lerp(HI[q], p.y, f); JU[q] *= 1 - f; }
   };
+  // the town stands on level ground: every paddy it reaches is filled in, and the scrub cleared
+  const layTown = () => { const n = N * N, m = S / N, ca = Math.cos(TOWN.a), sa = Math.sin(TOWN.a), out = i => { const x = ((i % N + .5) / N - .5) * S - TOWN.x, z = ((i / N | 0) + .5) / N * S - S / 2 - TOWN.z; return Math.max(Math.abs(x * ca + z * sa) - TW, Math.abs(z * ca - x * sa) - TD); }, st = []; let y = 0, k = 0;
+    for (let i = 0; i < n; i++) if (out(i) < 0) { y += Math.max(.9, HI[i]); k++; if (PL[i] >= 30) st.push(i); } y /= k;
+    while (st.length) { const q = st.pop(), c = PL[q]; if (c < 30) continue; PL[q] = 0; ED[q] = 0; for (const o of [q - 1, q + 1, q - N, q + N]) if (PL[o] === c) st.push(o); }
+    for (let i = 0; i < n; i++) { const d = out(i); if (d > 12) continue; const f = smooth(12, 0, d); HI[i] = lerp(HI[i], y + .12, f * smooth(-.4, .5, HI[i])); JU[i] *= 1 - smooth(9, -2, d); } };
   G.wetAt = (x, z) => { const p = G.plot(x, z); return G.h(x, z) < .1 || !!p && p.kind < 2 && p.edge > .9; };
   G.isOpen = (x, z) => G.h(x, z) > .7 && Math.hypot(x, z) < 225;
 
@@ -72,7 +78,7 @@
     const [h, f, o] = await Promise.all(['land_h', 'land_f', 'land_o'].map(pixels)), n = N * N; HI = new Float32Array(n); JU = new Float32Array(n); ED = new Uint8Array(n); PL = new Uint8Array(n); DI = new Uint8Array(n); HO = new Float32Array(ON * ON);
     for (let i = 0; i < n; i++) { HI[i] = (h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535 * 80 - 8; JU[i] = h.data[i * 4 + 2] / 255; ED[i] = f.data[i * 4]; PL[i] = f.data[i * 4 + 1]; DI[i] = f.data[i * 4 + 2]; }
     for (let i = 0; i < ON * ON; i++) HO[i] = (o.data[i * 4] * 256 + o.data[i * 4 + 1]) / 65535 * 600 - 8;
-    layTrails(); G.wearCamps(DI, N, S, PW);
+    layTown(); layTrails(); G.wearCamps(DI, N, S, PW);
     layFarms();
     // which way each plot lies: the bunds give two directions a right angle apart, the long side picks one. Rows of rice follow it
     PA = new Uint8Array(n); PI = new Uint16Array(n); G.plots = []; const st = new Int32Array(n); for (let s0 = 0; s0 < n; s0++) { const c = PL[s0]; if (c < 30 || PI[s0]) continue; const id = G.plots.length + 1; let t = 0, e = 0, C = 0, D = 0, mx = 0, mz = 0, xx = 0, zz = 0, xz = 0; st[t++] = s0; PI[s0] = id; while (e < t) { const k = st[e++], i = k % N, j = k / N | 0; mx += i; mz += j; if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { const gx = ED[k + 1] - ED[k - 1], gz = ED[k + N] - ED[k - N], m = gx * gx + gz * gz; if (m > 200 && ED[k] < 250) { const x2 = (gx * gx - gz * gz) / m, y2 = 2 * gx * gz / m; C += x2 * x2 - y2 * y2; D += 2 * x2 * y2; } for (const q of [k - 1, k + 1, k - N, k + N]) if (PL[q] === c && !PI[q]) { PI[q] = id; st[t++] = q; } } }

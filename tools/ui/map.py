@@ -10,6 +10,11 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'); N, S, PX 
 im = lambda n: np.asarray(Image.open(f'{R}/tex/{n}.webp').convert('RGB')).astype(float)
 h, f = im('land_h'), im('land_f'); H = (h[..., 0] * 256 + h[..., 1]) / 65535 * 80 - 8; J = h[..., 2] / 255; ED = f[..., 0] / 255 * 4; PL = f[..., 1]; DI = f[..., 2] / 255
 ax_ = (np.arange(N) + .5) / N * S - S / 2; X, Z = np.meshgrid(ax_, ax_)
+# the town: the ground js/land.js levels for it, and its houses read out of js/camp.js
+import re, json; TX, TZ, TA = -118, 34, .05; _c, _s = np.cos(TA), np.sin(TA); _in = (np.abs((X - TX) * _c + (Z - TZ) * _s) < 55) & (np.abs((Z - TZ) * _c - (X - TX) * _s) < 47); _lab = np.zeros(PL.shape, int); _k = 0
+for v in np.unique(PL[PL >= 30]): q, m = label(PL == v); _lab[q > 0] = q[q > 0] + _k; _k += m
+_gone = np.isin(_lab, np.unique(_lab[_in & (_lab > 0)])); PL[_gone] = 0; J[_in] = 0; DI[blur(_in.astype(float), 4) > .3] = 0
+src = open(f'{R}/js/camp.js').read(); src = src[src.index("name: 'town'"):]; TOWN = [(k, *map(float, v.split(','))) for k, v in re.findall(r"\['(shop\d?|church|market|house|hut)', ([^\]]+)\]", src[:src.index('stores:')])]
 river = lambda z: 46 * np.sin(z * .0095) + 22 * np.sin(z * .021 + 1.3)
 camps = [(86, 14, .4), (-72, -20, 2.2), (-26, 152, 4), (18, -168, 1.2)]
 PAPER, GREEN, BLUE, SHORE, BROWN, INK, RICE = '#ece8da', '#b9cf9c', '#a9d1de', '#2f7f9e', '#a8703c', '#23211d', '#6fb0c8'
@@ -47,6 +52,11 @@ for n, c in enumerate(camps):
     v = -1 if n % 2 else 1
     for dx, dz, t, w, d in [(-9.5, -8.5, .35, 3.1, 2.3), (9.5, -7.5, -.6, 3, 2.2), (-11, 7.5, 1.75, 3, 2.2), (9 * v, 8.5, 2.9 + v * .3, 3.6, 1.8)]:
         q = c[2] - t; x, z = at(c, dx, dz); a.add_patch(Polygon([(x + p * w * np.cos(q) - r * d * np.sin(q), z + p * w * np.sin(q) + r * d * np.cos(q)) for p, r in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fc=INK, ec='none'))
+tw = lambda dx, dz: at((TX, TZ, TA), dx, dz)
+for p in ([(-50, 0), (52, 0)], [(0, 0), (0, -31)], [(-47, 19.4), (47, 19.4)], [(8, -19), (47, -19.4)]): q = np.array([tw(*v) for v in p]); a.plot(q[:, 0], q[:, 1], color=INK, lw=1.5)
+for k, dx, dz, *f_ in TOWN:
+    f_ = f_[0] if f_ else 0; w, d = {'church': (4.2, 9.5), 'market': (6, 4), 'house': (4, 2.8), 'hut': (3, 2.4)}.get(k, (2.9, 5.0)); x, z = tw(dx, dz); q = TA - f_; a.add_patch(Polygon([(x + p * w * np.cos(q) - r * d * np.sin(q), z + p * w * np.sin(q) + r * d * np.cos(q)) for p, r in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fc=INK, ec='none'))
+x, z = tw(0, 26); a.plot([x, x], [z, z - 9], color=INK, lw=2.4); a.plot([x - 2.4, x + 2.4], [z - 6.2, z - 6.2], color=INK, lw=2.4)
 bx = river(4); 
 for d in (-1.8, 1.8): a.plot([bx - 26, bx + 26], [4 + d, 4 + d], color=INK, lw=1.8)
 for sx in (-1, 1):
@@ -54,8 +64,9 @@ for sx in (-1, 1):
 from fontTools.ttLib import TTFont
 t = TTFont(f'{R}/fonts/franklin.woff2'); t.flavor = None; from fontTools.varLib.instancer import instantiateVariableFont as inst; t = inst(t, {'wght': 600}); tmp = '/tmp/franklin_map.ttf'; t.save(tmp); fp = font_manager.FontProperties(fname=tmp)
 import matplotlib.patheffects as pe; halo = [pe.withStroke(linewidth=5, foreground=PAPER)]
-for (x, z, _), n, off in zip(camps, ('Ap Mot', 'Ap Hai', 'Ap Ba', 'Ap Bon'), ((0, 27), (0, 29), (0, 29), (0, 29))): a.text(x + off[0], z + off[1] * (1 + (K - 1) * .25), n, fontproperties=fp, fontsize=21 * K, color=INK, ha='center', va='center', path_effects=halo)
+for (x, z, _), n, off in zip(camps, ('Ap Mot', 'Ap Hai', 'Ap Ba', 'Ap Bon'), ((0, 27), (8, -31), (0, 29), (0, 29))): a.text(x + off[0], z + off[1] * (1 + (K - 1) * .25), n, fontproperties=fp, fontsize=21 * K, color=INK, ha='center', va='center', path_effects=halo)
 zz = 78.; sl = np.degrees(np.arctan2(1, (river(zz + 5) - river(zz - 5)) / 10)); a.text(river(zz), zz, 'Song Dua', fontproperties=fp, fontsize=19 * K, color='#1f6681', ha='center', va='center', rotation=-sl if sl < 90 else 180 - sl, style='italic')
+a.text(TX, TZ + 58, 'Tan Phu', fontproperties=fp, fontsize=26 * K, color=INK, ha='center', va='center', path_effects=halo)
 # grid
 for i, g in enumerate(range(-200, 201, 100)):
     a.axvline(g, color=INK, lw=1, alpha=.75); a.axhline(g, color=INK, lw=1, alpha=.75)
