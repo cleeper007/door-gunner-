@@ -87,7 +87,7 @@
       vec3 skyFine(vec3 d){float el=degrees(asin(clamp(d.y,-.02,1.)));vec2 uv=vec2(atan(d.x,d.z)/6.2831853+1.,pow(clamp((el+1.)/91.,.0005,1.),.588235)),r=vec2(.0045/max(.25,1.-d.y),.011);vec3 c=textureLod(uSky,uv,0.).rgb,m=c*.5;float w=.5;
         float a=h21(gl_FragCoord.xy)*6.283;for(int i=0;i<10;i++){float k=float(i),q=a+k*2.39996;vec3 t=textureLod(uSky,uv+vec2(cos(q),sin(q))*sqrt((k+.5)*.1)*r,skyLod(3.)).rgb,e=abs(t-c);float g=1.-smoothstep(.006,.026,max(e.r,max(e.g,e.b)));m+=t*g;w+=g;}c=m/w;
         // the picture is too small to hold the billows of a cloud: they are added here, lit from the side the sun is on. Only cloud is touched, which is whatever is not blue
-        float cl=uCloud*smoothstep(.62,.92,c.r/max(c.b,.01))*smoothstep(.06,.16,d.y);if(cl>.01){vec2 p=vec2(atan(d.x,d.z)*7.,d.y*11.),s=normalize(vec2(sin(atan(uSun.x,uSun.z)-atan(d.x,d.z)),.9))*.13;p+=(vec2(vn(p*.9+3.),vn(p*.9+11.))-.5)*.5;float a0=puff(p),a1=puff(p+s),big=vn(p*.55+5.);
+        float cl=uCloud*smoothstep(.62,.92,c.r/max(c.b,.01))*smoothstep(.06,.16,d.y);if(cl>.01){vec2 p=d.xz/(1.+d.y)*11.,s=normalize(uSun.xz/(1.+uSun.y)-d.xz/(1.+d.y)+1e-3)*.13; /* laid on without a join anywhere */p+=(vec2(vn(p*.9+3.),vn(p*.9+11.))-.5)*.5;float a0=puff(p),a1=puff(p+s),big=vn(p*.55+5.);
           c*=1.+cl*(clamp((a0-a1)*.55,-.10,.10)+(a0-.42)*.16+(big-.5)*.16);c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.985,1.,1.03),cl*.6);}
         c+=(h21(gl_FragCoord.xy+7.3)-.5)*.0035;return c*c*6.*uSkyK+uFlash*vec3(.5,.55,.65);}
       void main(){vec3 d=normalize(vD);vec3 c=skyFine(vec3(d.x,max(d.y,-.012),d.z));float s=dot(d,uSun),lum=dot(c,vec3(.33));
