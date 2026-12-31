@@ -473,12 +473,24 @@ def opening(x, y, z, w, h, col, wide=.5, ang=.0, ax=0):      # a pair of louvred
 def rail(x0, x1, y, z, tint=T_STONE, n=None, h=.62):      # a balcony wall of little cement posts
     box(((x0 + x1) / 2, y + h, z), (abs(x1 - x0) / 2, .05, .08), STUCCO, tint, tile=2); n = n or int(abs(x1 - x0) / .34)
     for i in range(n + 1): x = x0 + (x1 - x0) * i / n; box((x, y + h / 2, z), (.045, h / 2, .045), STUCCO, A(tint) * .92, tile=2)
-def board(x, y, z, w, h, col, mark):      # a painted sign: a band of colour, and strokes that read as lettering from the air
-    box((x, y, z), (w / 2, h / 2, .035), WOOD, col, tile=1.4); k = max(3, int(w / .34))
-    for i in range(k):
-        c = x - w * .42 + w * .84 * (i + .5) / k; q = w * .84 / k
-        if rr(0, 1) < .12: continue
-        box((c - q * .22, y, z + .045), (.022, h * .27, .008), PLAIN, mark, fine=True); box((c, y + h * rr(-.24, .24), z + .045), (q * .24, .022, .008), PLAIN, mark, fine=True); rr(0, 1) < .6 and box((c + q * .22, y + h * .04, z + .045), (.022, h * rr(.14, .26), .008), PLAIN, mark, fine=True)
+# painted capitals, as strokes in a box one wide and one high. o and c are drawn as eight-sided rings. After the letter come its marks: ` ' ^ ? over it, . under it, + the horn on the shoulder of O and U
+ROUND = [(.30, 0), (.70, 0), (1, .27), (1, .73), (.70, 1), (.30, 1), (0, .73), (0, .27)]
+STROKES = dict(A=[[(0, 0), (.5, 1), (1, 0)], [(.2, .36), (.8, .36)]], C=[[ROUND[i] for i in (2, 1, 0, 7, 6, 5, 4, 3)]], E=[[(1, 0), (0, 0), (0, 1), (1, 1)], [(0, .52), (.8, .52)]], G=[[(1, .73), (.70, 1), (.30, 1), (0, .73), (0, .27), (.30, 0), (.70, 0), (1, .2), (1, .48), (.55, .48)]], H=[[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, .5), (1, .5)]],
+    M=[[(0, 0), (0, 1), (.5, .35), (1, 1), (1, 0)]], N=[[(0, 0), (0, 1), (1, 0), (1, 1)]], O=[ROUND + ROUND[:1]], P=[[(0, 0), (0, 1), (.72, 1), (1, .87), (1, .60), (.72, .46), (0, .46)]], S=[[(1, .80), (.72, 1), (.28, 1), (0, .80), (.12, .58), (.88, .44), (1, .22), (.72, 0), (.28, 0), (0, .20)]], T=[[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]],
+    U=[[(0, 1), (0, .27), (.30, 0), (.70, 0), (1, .27), (1, 1)]], X=[[(0, 0), (1, 1)], [(0, 1), (1, 0)]], Y=[[(0, 1), (.5, .5), (1, 1)], [(.5, .5), (.5, 0)]])
+OVER = {'`': [[(.30, 1.42), (.62, 1.18)]], "'": [[(.38, 1.18), (.70, 1.42)]], '^': [[(.15, 1.14), (.5, 1.36), (.85, 1.14)]], '?': [[(.36, 1.42), (.62, 1.44), (.64, 1.30), (.48, 1.15)]], '.': [[(.42, -.24), (.58, -.24)]], '+': [[(.86, .94), (1.16, 1.0), (1.20, 1.20)]]}
+@one
+def board(x, y, z, w, h, col, mark, words):      # a painted sign with a trade on it, in one piece with its board
+    box((x, y, z), (w / 2, h / 2, .035), WOOD, col, tile=1.4); L = []
+    for c in words:
+        if c in OVER: L[-1][1].append(c)
+        else: L.append((c, []))
+    cap = h * .50; step = min(cap * 1.12, w * .90 / len(L)); lw = step * .66; x0 = x - step * len(L) / 2 + (step - lw) / 2; yb = y - cap * .56; t = cap * .075; V, F = [], []
+    for i, (c, marks) in enumerate(L):
+        for line in STROKES.get(c, []) + [l for m in marks for l in OVER[m]]:
+            for a, b in zip(line, line[1:]):
+                p, q = (A((x0 + i * step + u * lw, yb + v * cap)) for u, v in (a, b)); d = (q - p) / np.linalg.norm(q - p); p, q, n = p - d * t * .7, q + d * t * .7, A((-d[1], d[0])) * t; k = len(V); V += [(*(p - n), z + .046), (*(q - n), z + .046), (*(q + n), z + .046), (*(p + n), z + .046)]; F += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    add(V, F, [(v[0], v[1]) for v in V], PLAIN, mark, [(0, 0, 1)] * len(V), fine=True)
 def shell(W, D, H, col, front, back=(), top=None, z0=None):      # four plaster walls. front and back: openings, from the right hand end as you look at them from outside
     z = D / 2; x = W / 2; k = dict(layer=STUCCO, thick=.18, step=1.25, tile=2.6); c = A(col); box((0, .06, 0), (x + .22, .16, z + .3), STUCCO, A(T_STONE) * .8, tile=2.6, stay=True)
     wall((x, z), (-x, z), .1, H, holes=front, tint=c, **k); wall((-x, -z), (x, -z), .1, H, holes=back, tint=c * .95, **k); wall((-x, z), (-x, -z), .1, H, tint=c * .93, top=top, **k); wall((x, -z), (x, z), .1, H, tint=c * .93, top=top, **k)
@@ -489,40 +501,45 @@ def awning(W, y, z, out, layer, tint, posts=True):
 def wares(W, z):      # what spills out over the step
     for x in np.linspace(-W * .36, W * .36, 4):
         q = rr(0, 1); (flatbasket((x, .16, z), .40, [(.72, .22, .10), (.42, .62, .18), (.86, .66, .20), (.80, .76, .62)][int(rr(0, 3.99))]) if q < .5 else jar((x, .1, z), rr(.4, .7)) if q < .75 else box((x, .32, z), (.30, .20, .24), WOOD, (1.2, 1.05, .85), rot(0, rr(-.3, .3)), .8))
-def shop_two(col, trim, sh, sign, mark, roof, D=8.6):      # two floors, a balcony over the street
+def shop_two(col, trim, sh, sign, mark, roof, words, D=8.6):      # two floors, a balcony over the street
     W, H = 4.5, 5.9; z = D / 2; f2 = 3.15; g = (lambda s: H + 1.45 * (1 - abs(s / D * 2 - 1))) if roof != 'flat' else None
     shell(W, D, H, col, [(.45, 4.05, .1, 2.45), (.75, 1.65, f2 + .1, f2 + 2.05), (2.85, 3.75, f2 + .1, f2 + 2.05)], [(1.8, 2.7, .1, 2.1), (.8, 1.6, f2 + .7, f2 + 1.8), (2.9, 3.7, f2 + .7, f2 + 1.8)], g)
     for x in (-1.05, 1.05): opening(x, f2 + .1, z + .09, .90, 1.95, sh, .44, rr(.0, .35))
+    for s in (-1, 1):      # the side walls: shutters pulled to, a sill under each, and a band where the floor is
+        box((s * (W / 2 + .10), f2, -.1), (.035, .07, z - .15), STUCCO, trim, tile=2.6)
+        for q, y, h in ((-1.9, f2 + .75, 1.25), (1.5, f2 + .75, 1.25), (-1.9, 1.05, 1.1)):
+            box((s * (W / 2 + .13), y - .06, q), (.07, .045, .62), STUCCO, trim, tile=2.6)
+            for e in (-1, 1): box((s * (W / 2 + .11), y + h / 2, q + e * .25), (.03, h / 2, .235), WOOD, A(sh) * rr(.8, 1.0), tile=.8)
     for i in range(7): x = -2.0 + i * .22 if i < 4 else 2.0 - (i - 4) * .22; box((x, 1.25, z - .10 + .07 * (i % 2)), (.105, 1.17, .02), WOOD, A(sh) * rr(.8, 1.0), rot(0, .5 * (-1) ** i), .8)      # the folding doors, pushed back
     box((0, f2 - .02, z + .48), (W / 2, .08, .55), STUCCO, trim, tile=2.6); rail(-W / 2 + .06, W / 2 - .06, f2 + .05, z + .98, trim)
     for s in (-1, 1): box((s * (W / 2 - .05), f2 + .38, z + .5), (.05, .32, .48), STUCCO, trim, tile=2.6); box((s * (W / 2 - .06), H / 2, z + .05), (.13, H / 2, .10), STUCCO, trim, tile=2.6)
     box((0, H + .02, z + .10), (W / 2 + .1, .11, .20), STUCCO, trim, tile=2.6); box((0, H + .42, z + .02), (W / 2, .40, .09), STUCCO, col, tile=2.6); box((0, H + .98, z + .02), (W * .24, .28, .08), STUCCO, col, tile=2.6); box((0, H + 1.28, z + .03), (W * .27, .05, .12), STUCCO, trim, tile=2.6)
-    board(0, 2.72, z + .13, 3.5, .52, sign, mark); awning(W - .2, 2.42, z + .1, 1.35, CLOTH if roof != 'tin' else TIN, A(sign) * 1.1 if roof != 'tin' else (1, 1, 1)); wares(W, z + .95)
+    board(0, 2.72, z + .13, 3.5, .56, sign, mark, words); awning(W - .2, 2.42, z + .1, 1.35, CLOTH if roof != 'tin' else TIN, A(sign) * 1.1 if roof != 'tin' else (1, 1, 1)); wares(W, z + .95)
     if roof == 'flat':
         box((0, H + .02, 0), (W / 2, .09, z), STUCCO, A(T_STONE) * .82, tile=2.6); [box((s * W / 2 * .97, H + .36, 0), (.07, .34, z), STUCCO, A(col) * .9, tile=2.6) for s in (-1, 1)]; box((0, H + .36, -z * .98), (W / 2, .34, .07), STUCCO, A(col) * .9, tile=2.6); box((-W * .22, H + 1.05, -z * .62), (.95, 1.0, 1.1), STUCCO, A(col) * .85, tile=2.6); sheet((-W * .22 - 1.1, H + 2.0, -z * .62 + 1.3), (-W * .22 + 1.1, H + 2.0, -z * .62 + 1.3), (-W * .22 + 1.1, H + 2.3, -z * .62 - 1.3), (-W * .22 - 1.1, H + 2.3, -z * .62 - 1.3), TIN, .04); lathe([(.50, 0), (.52, .9), (.46, 1.0), (0, 1.02)], (1.35, H + .1, -z * .75), 10, TIN, (.9, .9, .9)); jar((1.5, H + .1, -.4), .6)
     else: roof2(W, D, H, 1.45, TILE if roof == 'tile' else TIN)
 def roof2(W, D, H, up, layer, o=.35, e=.45, tint=(1, 1, 1)):      # a plain gable, its ridge along the street
     z, x = D / 2 + e, W / 2 + (o if o else 0); s = up / (D / 2); y0 = H - s * e + .05; y1 = H + up + .05; sheet((-x, y0, z - (.35 if o < .2 else 0)), (x, y0, z - (.35 if o < .2 else 0)), (x, y1, 0), (-x, y1, 0), layer, .10, tint); sheet((x, y0, -z), (-x, y0, -z), (-x, y1, 0), (x, y1, 0), layer, .10, tint); tube([(-x, y1 + .1, 0), (0, y1 + .08, 0), (x, y1 + .1, 0)], .13, TILE if layer == TILE else TIN, A(tint) * .9, 6, True, 1.2)
-def shop_one(col, sh, sign, mark, layer, D=7.6):      # one floor, a deep porch
+def shop_one(col, sh, sign, mark, layer, words, D=7.6):      # one floor, a deep porch
     W, H = 4.8, 3.15; z = D / 2; shell(W, D, H, col, [(.5, 4.3, .1, 2.35)], [(1.9, 2.8, .1, 2.05)], lambda s: H + 1.35 * (1 - abs(s / D * 2 - 1))); roof2(W, D, H, 1.35, layer, .22)
     for i in range(6): x = -2.0 + i * .26 if i < 3 else 2.0 - (i - 3) * .26; box((x, 1.2, z - .05 + .07 * (i % 2)), (.12, 1.12, .02), WOOD, A(sh) * rr(.8, 1.05), rot(0, .5 * (-1) ** i), .8)
-    awning(W, 2.72, z + .3, 1.9, TIN if layer == TILE else CLOTH, (1, 1, 1) if layer == TILE else A(sign) * 1.15); board(rr(-.3, .3), 2.98, z + .62, 3.0, .48, sign, mark); wares(W, z + 1.0); sackpile((1.7, .1, z + .5), (2, 1), 1.5)
+    awning(W, 2.72, z + .3, 1.9, TIN if layer == TILE else CLOTH, (1, 1, 1) if layer == TILE else A(sign) * 1.15); board(rr(-.3, .3), 2.98, z + .62, 3.0, .52, sign, mark, words); wares(W, z + 1.0); sackpile((1.7, .1, z + .5), (2, 1), 1.5)
 T_OCHRE, T_BLUE, T_GREEN, T_PINK, T_WHITE, T_CREAM = (1.12, .84, .44), (.62, .80, .90), (.66, .84, .66), (1.08, .74, .64), (1.05, 1.03, .97), (1.10, .98, .74)
 T_TEAL, T_RED, T_SKY, T_MOSS, T_YEL = (.26, .52, .50), (.72, .17, .12), (.28, .46, .66), (.30, .44, .26), (1.15, .86, .26); T_IVORY = (1.4, 1.3, 1.05)
 @model('shop')
-def shop(): shop_two(T_OCHRE, T_STONE, T_TEAL, T_RED, T_YEL, 'tile')
+def shop(): shop_two(T_OCHRE, T_STONE, T_TEAL, T_RED, T_YEL, 'tile', "PHO+?")
 @model('shop2')
-def shop2(): shop_two(T_BLUE, T_WHITE, T_SKY, T_SKY, T_IVORY, 'flat', 9.0)
+def shop2(): shop_two(T_BLUE, T_WHITE, T_SKY, T_SKY, T_IVORY, 'flat', "TA.P HO'A", 9.0)
 @model('shop3')
-def shop3(): shop_two(T_CREAM, T_STONE, T_MOSS, T_MOSS, T_IVORY, 'tin', 8.2)
+def shop3(): shop_two(T_CREAM, T_STONE, T_MOSS, T_MOSS, T_IVORY, 'tin', 'CA` PHE^', 8.2)
 @model('shop4')
-def shop4(): shop_two(T_PINK, T_WHITE, T_TEAL, T_YEL, T_RED, 'flat', 8.4)
+def shop4(): shop_two(T_PINK, T_WHITE, T_TEAL, T_YEL, T_RED, 'flat', "NHA` THUO^'C", 8.4)
 @model('shop5')
-def shop5(): shop_one(T_GREEN, T_TEAK, T_RED, T_YEL, TILE)
+def shop5(): shop_one(T_GREEN, T_TEAK, T_RED, T_YEL, TILE, "MAY A'O")
 @model('shop6')
-def shop6(): shop_one(T_WHITE, T_SKY, T_SKY, T_IVORY, TIN)
+def shop6(): shop_one(T_WHITE, T_SKY, T_SKY, T_IVORY, TIN, 'SU+?A XE')
 @model('shop7')
-def shop7(): shop_one(T_OCHRE, T_MOSS, T_YEL, T_RED, TILE, 8.4)
+def shop7(): shop_one(T_OCHRE, T_MOSS, T_YEL, T_RED, TILE, 'GA.O', 8.4)
 
 @model('church')      # the parish church, the tallest thing in the valley that anybody built
 def church():
@@ -557,3 +574,30 @@ def market():
 def mast(): pole((0, -.4, 0), (.05, 6.6, 0), .11, WOOD, (.80, .74, .68), .004, 7); box((.05, 6.0, 0), (.85, .05, .05), WOOD, (.75, .70, .62)); [lathe([(.05, 0), (.06, .06), (.03, .14), (0, .15)], (.05 + x, 6.05, 0), 6, PLAIN, (1.2, 1.15, 1.05)) for x in (-.75, -.35, .35, .75)]; pole((.05, 5.2, 0), (.05, 5.35, .9), .03, WOOD, T_IRON, seg=1, sides=4); lathe([(.22, 0), (.05, .14), (0, .15)], (.05, 5.22, .95), 8, TIN, (.9, .9, .9))
 @model('cityfence')      # a low garden wall of plastered brick
 def cityfence(): box((0, .55, 0), (1.22, .55, .08), STUCCO, T_CREAM, tile=2.6); box((0, 1.12, 0), (1.24, .05, .13), STUCCO, T_STONE, tile=2.6); box((-1.15, .68, 0), (.14, .68, .14), STUCCO, T_STONE, tile=2.6)
+
+# ---------- the square ----------
+@model('stall')      # a market stall under a faded awning, and what was left on it
+def stall():
+    c = [T_RED, T_SKY, T_YEL][1]; [pole((x, -.1, z), (x, 2.35 if z < 0 else 2.0, z), .035, BAMBOO, seg=1, sides=5) for x in (-1.25, 1.25) for z in (-.8, .8)]
+    for i in range(4): x0, x1 = -1.45 + i * .725, -1.45 + (i + 1) * .725; sheet((x0, 1.92, 1.1), (x1, 1.92, 1.1), (x1, 2.42, -1.0), (x0, 2.42, -1.0), CLOTH, .03, c if i % 2 else (1.05, 1.0, .88))
+    box((0, .80, 0), (1.15, .035, .60), WOOD, (1.1, 1.0, .85)); [box((x, .39, z), (.04, .40, .04), WOOD, T_TEAK) for x in (-1.05, 1.05) for z in (-.5, .5)]
+    for x, f in ((-.75, (.42, .62, .18)), (0, (.80, .30, .10)), (.75, (.86, .66, .20))): flatbasket((x, .85, .08), .33, f)
+    flatbasket((-1.6, .05, .5), .38, (.80, .76, .62)); jar((1.65, 0, .3), .6); box((1.5, .2, -.5), (.30, .20, .24), WOOD, (1.2, 1.05, .85), rot(0, .3), .8)
+@one
+def wheel(p, r=.31, w=.08): lathe([(0, -w), (r * .8, -w), (r, -w * .6), (r, w * .6), (r * .8, w), (0, w)], p, 14, PLAIN, (.10, .10, .10), M=rot(math.pi / 2)); lathe([(0, -w - .012), (r * .5, -w - .012), (r * .5, w + .012), (0, w + .012)], p, 10, PLAIN, (.75, .74, .70), M=rot(math.pi / 2))
+@model('lambro')      # the three-wheeled bus of every market town: a scooter's nose and a bench box behind. Nose along +x
+def lambro():
+    c, w = A((.30, .58, .62)), A((1.1, 1.06, .95)); [wheel((-.95, .31, s * .66)) for s in (-1, 1)]; wheel((1.35, .31, 0)); box((-.55, .50, 0), (1.05, .06, .66), PLAIN, c * .6)
+    for s in (-1, 1): box((-.55, .72, s * .65), (1.05, .31, .03), PLAIN, c); box((-.55, 1.02, s * .66), (1.07, .035, .035), PLAIN, w); [box((x, 1.36, s * .63), (.02, .34, .02), PLAIN, c * .7) for x in (-1.55, -.55, .42)]; box((-.55, .72, s * .42), (1.0, .04, .18), WOOD, (.9, .55, .4))
+    box((.48, .95, 0), (.03, .44, .66), PLAIN, c); box((-.40, 1.72, 0), (1.32, .035, .72), CLOTH, (1.0, .92, .72)); box((-.40, 1.66, 0), (1.34, .03, .74), PLAIN, w)
+    box((1.02, .52, 0), (.52, .05, .56), PLAIN, c * .6); sheet((1.62, .50, -.52), (1.62, .50, .52), (1.42, 1.18, .50), (1.42, 1.18, -.50), PLAIN, .04, c); box((1.60, .72, 0), (.10, .28, .20), PLAIN, w); lathe([(0, -.04), (.09, -.03), (.09, .03), (0, .05)], (1.64, .98, 0), 10, PLAIN, (1.3, 1.3, 1.2), M=rot(0, 0, -math.pi / 2)); [pole((1.42, 1.16, s * .48), (.86, 1.68, s * .54), .02, PLAIN, c * .7, seg=1, sides=4) for s in (-1, 1)]; pole((1.36, 1.10, -.28), (1.36, 1.10, .28), .018, PLAIN, (.2, .2, .2), seg=1, sides=4); box((.80, .80, 0), (.22, .22, .42), PLAIN, (.16, .14, .13))
+    for x, z in ((-1.1, -.2), (-.5, .15), (-.0, -.15)): box((x, 1.90, z), (.24, .15, .20), WOOD, (1.2, 1.05, .85), rot(0, rr(-.4, .4)), .8)
+@model('shrine')      # Our Lady on a stepped plinth in front of the church, whitewashed every spring until this one
+def shrine():
+    for i, (w, h) in enumerate(((1.25, .16), (.95, .34), (.62, .60))): box((0, h * .5 + (.0, .1, .3)[i], 0), (w, h * .5 + .05, w), STUCCO, T_STONE if i < 2 else T_WHITE, tile=2.6, stay=i == 0)
+    box((0, 1.35, 0), (.42, .46, .42), STUCCO, T_WHITE, tile=2.6); box((0, 1.84, 0), (.52, .05, .52), STUCCO, T_STONE, tile=2.6); figure((0, 1.88, 0))
+    for s in (-1, 1): jar((s * .95, .42, .7), .4)
+@one
+def figure(p):
+    p = A(p, float); w = (1.25, 1.24, 1.20); lathe([(0, 0), (.30, 0), (.31, .06), (.25, .35), (.21, .75), (.23, 1.05), (.20, 1.22), (.09, 1.33), (.0, 1.35)], p, 14, PLAIN, w, (1, .82)); lathe([(0, 1.28), (.10, 1.31), (.135, 1.43), (.12, 1.54), (.05, 1.61), (0, 1.62)], p, 10, PLAIN, (.62, .80, 1.0)); lathe([(0, 1.34), (.07, 1.36), (.085, 1.45), (.06, 1.53), (0, 1.55)], p + (0, 0, .055), 8, PLAIN, w)
+    for s in (-1, 1): tube([p + (s * .19, 1.18, .02), p + (s * .22, .98, .12), p + (s * .03, 1.02, .24)], [.07, .065, .035], PLAIN, w, 6)

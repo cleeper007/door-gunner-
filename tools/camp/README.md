@@ -20,6 +20,7 @@ Space is in metres, up at +y. The game draws it all 1.36 times larger, as it doe
 - A `PLAN` has `list` (what stands where), `yards` and `paths` (bare trodden ground), `runs` (fences, which leave a gap where a path goes through), `trees` and `ash` (burnt ground round a ruin). The trees and grass of the valley keep clear of all of it by themselves.
 - `hp` in `KIND` is rounds on target. One round counts once for each building it goes through, however fast the game is running.
 - The town is one more `PLAN`, with `r` for how far out it reaches. `layTown` in `js/land.js` levels the ground and clears the paddies under it, and `tools/ui/map.py` reads its houses for the briefing map, so draw the map again if they move.
+- Shop signs are real Vietnamese trades, written as strokes: the last words given to `shop_one` and `shop_two`. Accents follow their letter, as in `PHO+?`. A new letter goes in `STROKES`.
 - After any change here run `node tools/check.js --fix`.
 
 ## What it is based on
