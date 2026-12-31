@@ -26,7 +26,7 @@
   const homeward = () => { const P = [], r = G.river; for (let z = 40; z <= 175; z += 15) P.push([r(z) - 44, z]); const c = r(178) - 3, R = 41; for (let a = .3; a < PI; a += .3) P.push([c - Math.cos(a) * R, 178 + Math.sin(a) * R]); for (let z = 172; z >= -190; z -= 14) P.push([r(z) + 37, z]); return walk(P); };
   const out = g => { const { S, heli, talk, say, after } = g, f = pilot(), way = homeward(), at = z => { let b = 0; way.forEach((p, i) => { if (i > way.length / 3 && Math.abs(p[1] - z) < Math.abs(way[b][1] - z)) b = i; }); return b; }, BRIDGE = at(52), PAST = at(20);
     const HOLD = 24; let k = 0, t = 0, k0 = 0, told = {}; const once = (n, c) => c && !told[n] && (told[n] = true), gun = () => g.foes().find(q => q.type === 'aa' && q.state !== 'dead');
-    const M = { f, track: way, wreck: WRECK, n: HOLD, unit: 'enemies left', tip: '', tipT: 0, lead: 0, note: 'Lost on the river, short of the ridge.', soft: .6 /* the first mission forgives */,
+    const M = { f, track: way, way: 'Way home', marks: [[...WRECK, 13, 'Lead went down']], n: HOLD, unit: 'enemies left', tip: '', tipT: 0, lead: 0, note: 'Lost on the river, short of the ridge.', soft: .6 /* the first mission forgives */,
       goal(tip, unit) { M.tip = tip; M.tipT = 5; M.unit = unit; },
       begin() { f.fly(heli, .001); f.ring(...WRECK, 66); g.wreck(...WRECK); k0 = S.kills; S.left = 99; const a = gun(); if (a) a.t = 1e6; /* he holds his fire until we come up the river */ M.next(1); },
       next(n) { k = n; t = 0;
@@ -43,5 +43,134 @@
         else if (k === 4) { M.n = f.left; if (f.left < 14) M.next(5); } } };
     return M; };
 
-  G.missions = { out };
+  // ---------- what missions 2 to 5 share ----------
+  // L: every line of the story, [who, words, seconds]. The order is the order of the voice files: audio/voice/<name>_1.mp3 and so on. A line with no file yet is shown and not heard
+  // stages: a list of { go(), step(dt, t) }, played in order. M.next() moves on
+  const story = (g, name, L, o) => { const { S, heli, after } = g, f = pilot(), keys = Object.keys(L); let k = -1, t = 0;
+    const M = { f, get k() { return k; }, track: [], way: 'Our track', marks: [], n: '', unit: '', tip: '', tipT: 0, lead: 0, soft: .6, stages: [], ...o,
+      goal(tip, unit) { M.tip = tip; M.tipT = 5; M.unit = unit; },
+      // a line, after a wait. It is dropped if the mission has moved on by then, unless keep
+      tell(id, wait = 0, keep) { const at = k; after(Math.max(.01, wait), () => { if (at === k || keep) { const [who, text, secs] = L[id]; g.talk(who, text, keys.indexOf(id) + 1, secs || 4.2, name); } }); },
+      // on station before the card lifts: on the ring, looking in
+      place(x, z, r) { Object.assign(f, { on: true, x: x + r, z, y: f.alt, w: -f.sp / r }); heli.th = 0; heli.p.set(x + r, f.alt, z); f.ring(x, z, r); },
+      begin() { S.boats = 0; S.left = 99; M.next(); },
+      next() { k++; t = 0; S.left = 99; M.aim = null; M.stages[k].go(); },
+      step(dt) { t += dt; M.tipT -= dt; if (!S.done) S.left = Math.max(S.left, 40); for (const q of g.foes()) if (q.type === 'aa' && Math.hypot(q.pos.x - heli.p.x, q.pos.z - heli.p.z) > 125) q.t = Math.max(q.t, .6); /* a heavy gun holds its fire until we are close */ if (M.ship) M.ship.step(dt); if (M.stages[k].step) M.stages[k].step(dt, t); },
+      // things to be marked on the screen: [{ o, p, h, look }]
+      aims() { const L = M.aim ? M.aim() : []; if (M.ship && M.ship.st) L.push({ o: M.ship, p: g.wing.position, h: 1, look: true, friend: true }); return L; } };
+    M.near = (x, z, r) => g.foes().reduce((n, q) => n + (q.state !== 'dead' && !q.static && q.vis > .6 && Math.hypot(q.pos.x - x, q.pos.z - z) < r), 0);
+    M.guns = () => g.foes().filter(q => q.type === 'aa' && q.state !== 'dead');
+    // circle one heavy gun after another until they are gone, or until we have hung about too long
+    M.gunHunt = (tip, late, max = 5) => { let at = null, t0 = 0; return { go() { S.def.max = max; M.goal(tip, 'heavy guns'); M.n = M.guns().length; after(3, () => { if (M.guns().length) g.say('aa'); }); },
+      step(dt, t) { const L = M.guns(); M.n = L.length; M.unit = L.length === 1 ? 'heavy gun' : 'heavy guns'; if (!L.length) { if (t > 3) M.next(); return; } if (!L.includes(at)) { const d = q => Math.hypot(q.pos.x - f.x, q.pos.z - f.z); at = L.sort((a, b) => d(a) - d(b))[0]; t0 = t; f.ring(at.pos.x, at.pos.z, 63); } if (t - t0 > 55) { M.tell(late, 0, true); M.next(); } } }; };
+    // hold a landing zone. The clock only runs while fewer than four of them are close to the ship on the ground
+    M.hold = (x, z, secs, unit) => { let left = secs, stuck = 0; return (dt, t) => { const n = M.near(x, z, 19); stuck = n > 3 ? .5 : stuck - dt; if (stuck <= 0 || t > secs * 2) left -= dt; M.n = Math.max(0, Math.ceil(left)); M.unit = stuck > 0 ? 'pinned down, clear them off' : unit; return left <= 0; }; };
+    M.end = (list, secs) => { S.done = true; S.score += 500 * S.n; M.n = ''; g.quiet(); for (const [id, w] of list) M.tell(id, w, true); after(secs, g.finish); };
+    return M; };
+
+  // the other Huey: it comes in, sits on the ground, and flies out again. Nose along +x
+  const slick = g => { const w = g.wing, s = { st: '', t: 0, x: 0, z: 0 }; let T = 0, a, b, y0 = 0, yaw = 0; const put = (x, y, z, dx, dz, tilt, bank = 0) => { if (dx * dx + dz * dz > 1e-6) yaw = Math.atan2(-dz, dx); w.position.set(x, y, z); w.rotation.set(0, yaw, 0); w.rotateX(bank); w.rotateZ(tilt); };
+    return Object.assign(s, {
+      come(x, z, fx, fz) { s.st = 'in'; s.t = 0; s.x = x; s.z = z; a = [fx, fz]; y0 = G.h(x, z) + 1.85; w.visible = true; },
+      // up and off towards a point, then gone
+      leave(x, z) { s.st = 'out'; s.t = 0; b = [x, z]; },
+      // or ahead of us, where the gunner can see it: at() gives the spot
+      with(at) { s.st = 'with'; s.t = 0; s.at = at; },
+      // purple smoke on the ground, so everybody knows where to put down
+      smoke(x, z, dt) { if (Math.random() < dt * 7) G.emit({ p: { x: x + rand(-.4, .4), y: Math.max(0, G.h(x, z)) + .4, z: z + rand(-.4, .4) }, v: { x: rand(.6, 1.8), y: rand(1.6, 2.8), z: rand(-.5, .5) }, s0: .7, s1: rand(4.5, 7), life: rand(4, 6), c0: '#8d3fb0', a: .5, drag: .25 }); },
+      step(dt) { if (!s.st) return; T += dt; s.t += dt; w.userData.spin(T); const u = Math.min(1, s.t / 10);
+        if (s.st === 'in') { const e = 1 - (1 - u) ** 2.2, x = a[0] + (s.x - a[0]) * e, z = a[1] + (s.z - a[1]) * e; put(x, y0 + 38 * (1 - u) ** 1.7, z, s.x - a[0], s.z - a[1], .16 * Math.sin(u * PI) * u); if (u >= 1) s.st = 'down'; }
+        else if (s.st === 'out') { const e = u * u, x = s.x + (b[0] - s.x) * e, z = s.z + (b[1] - s.z) * e; put(x, y0 + 46 * u ** 1.5, z, b[0] - s.x, b[1] - s.z, -.14 * Math.sin(u * PI)); if (u >= 1) { s.st = ''; w.visible = false; } }
+        else if (s.st === 'with') { const [x, z] = s.at(), p = w.position, k = Math.min(1, s.t / 5), px = p.x, pz = p.z, mv = Math.min(1, dt * (.3 + k * .9)), nx = px + (x - px) * mv, nz = pz + (z - pz) * mv, want = Math.max(0, G.h(nx, nz)) + 25; let dy = wrap(Math.atan2(-(nz - pz), nx - px) - yaw); yaw += dy * Math.min(1, dt * 1.6); p.set(nx, p.y + (want - p.y) * Math.min(1, dt * .8), nz); w.rotation.set(0, yaw, 0); w.rotateX(Math.max(-.3, Math.min(.3, -dy * .5))); w.rotateZ(-.08); }
+        const h = w.position.y - y0; if (h < 9 && s.st !== 'with' && Math.random() < dt * 34 * (1 - h / 9)) { const q = rand(6.28), c = Math.cos(q), n = Math.sin(q); G.emit({ p: { x: w.position.x + c * 5, y: y0 - 1.5, z: w.position.z + n * 5 }, v: { x: c * rand(6, 11), y: rand(.3, 1.6), z: n * rand(6, 11) }, s0: .8, s1: rand(2.6, 4.6), life: rand(.7, 1.4), c0: G.U.uRain.value > .5 ? '#a9aca6' : '#a08a66', a: .2, drag: 1.5 }); } } }); };
+  // down the west bank, looking across the river
+  const bank = (z0, z1) => { const P = []; for (let z = z0; z < z1; z += 15) P.push([G.river(z) - 44, z]); P.push([G.river(z1) - 44, z1]); return walk(P); };
+  // the other ship keeps to a place ahead of us and out over the water
+  const ahead = (f, m = 30, side = 34) => () => { const P = f.path, c = P[Math.min(P.length - 1, f.i + Math.round(m / 4))], d = P[Math.min(P.length - 1, f.i + Math.round(m / 4) + 2)], e = P[Math.max(0, Math.min(P.length - 3, f.i + Math.round(m / 4) - 1))], dx = d[0] - e[0], dz = d[1] - e[1], l = Math.hypot(dx, dz) || 1; return [c[0] + dz / l * side, c[1] - dx / l * side]; };
+
+  // ---------- mission 2: river traffic ----------
+  const river = g => { const { S, after } = g, r = z => G.river(z), M = story(g, 'river', {
+      brief: ['Pilot', 'Four sampans, running rifles down to the men hunting Lead.'], bridge: ['Pilot', 'Sink them before they reach the bridge!'], through: ['Pilot', 'One got under the bridge! Stay on the others!'], sunk: ['Pilot', 'River’s clean. Now let’s find where they load up.'],
+      dump: ['Pilot', 'Fuel and ammo under those trees. Light it up!'], homes: ['Pilot', 'Those are farmhouses! Watch your fire!'], north: ['Pilot', 'More of it upriver, in the burnt village.'], leave: ['Pilot', 'We’ve been here too long. Moving on!'],
+      trap: ['Pilot', 'It’s a trap! Rocket teams in the trees!'], hang: ['Pilot', 'Shoot the rockets first! I’ll keep her moving!'], calm: ['Pilot', 'That’s all of them. Nice shooting, gunner.'],
+      lead1: ['Lead', 'We heard that all the way up here. Beautiful.', 4], lead2: ['Lead', 'My crew chief’s bleeding bad. He won’t last another night.', 4.4], end: ['Pilot', 'Then we bring a medevac. Weather or no weather.', 4] },
+      { note: 'Lost over the river, chasing the gun boats.', marks: [[74, 10, 24, 'Supply dumps'], [18, -168, 24]] }), { f } = M; let through = 0, homes = 0;
+    M.track = walk([-190, -160, -130, -100, -70, -40, -10].map(z => [r(z) + 6, z])); M.way = 'Their run to the bridge'; f.sp = 14; M.place(r(-160), -160, 60);
+    const boats = () => g.boats().filter(b => b.alive && !b.gone);
+    const dump = (c, line, tip) => { const live = () => g.props().filter(q => q.alive && (q.type === 'crates' || q.type === 'drums') && Math.hypot(q.p.x - c.x, q.p.z - c.z) < 34); return { go() { f.ring(c.x, c.z, 63); S.def.max = 6; homes = S.homes; M.goal(tip, 'dumps left'); M.tell(line, 1); M.aim = () => live().map(q => ({ o: q, p: q.p, h: .9, k: 6 })); M.n = live().length; },
+      step(dt, t) { M.n = live().length; M.unit = M.n === 1 ? 'dump left' : 'dumps left'; if (S.homes > homes) { homes = S.homes; M.tell('homes'); } if (!M.n && t > 4) M.next(); else if (t > 75) { M.tell('leave', 0, true); M.next(); } } }; };
+    M.stages = [
+      { go() { S.def.max = 4; S.def.rpg = 0; for (const z of [-206, -186, -164, -142]) g.boat(z, 1, 4.1); M.aim = () => boats().map(b => ({ o: b, p: b.p, h: .7, k: 9 })); M.goal('Sink the sampans', 'sampans left'); M.n = 4; M.tell('brief', .8); M.tell('bridge', 6); },
+        step(dt, t) { const L = boats(); M.n = L.length; M.unit = L.length === 1 ? 'sampan left' : 'sampans left'; for (const b of L) if (b.p.z > -6) { through++; S.def.rpg += .08; g.lose(b); M.tell('through'); } if (L.length) f.ring(L.reduce((s, b) => s + b.p.x, 0) / L.length, L.reduce((s, b) => s + b.p.z, 0) / L.length, 58); else if (t > 2) { M.tell('sunk', .6, true); M.next(); } } },
+      dump(G.camps[0], 'dump', 'Blow up the supplies, spare the houses'),
+      dump(G.camps[3], 'north', 'Blow up the supplies in the burnt village'),
+      (() => { const need = 8, mine = []; let t0 = 0; return { go() { const c = G.camps[3]; f.ring(c.x, c.z, 64); f.sp = 15; S.def.max = 5; S.def.rpg = 0; M.goal('Kill the rocket teams', 'rocket men left'); M.n = need; M.tell('trap', .4); M.tell('hang', 6); },
+        step(dt, t) { const c = G.camps[3], dead = mine.filter(q => q.state === 'dead').length, up = mine.filter(q => q.state !== 'dead' && !q.gone).length; M.n = Math.max(0, need - dead); M.unit = M.n === 1 ? 'rocket man left' : 'rocket men left'; t0 -= dt; if (up < Math.min(3, M.n) && t0 < 0) { t0 = 1.6; const q = g.foe('rpg', c.x, c.z, 8, 42); if (q) mine.push(q); } if (!M.n || t > 80) M.next(); } }; })(),
+      { go() { f.alt = 52; M.unit = 'the river is ours'; M.end([['calm', .8], ['lead1', 5.4], ['lead2', 9.8], ['end', 14.6]], 18.8); } }];
+    return M; };
+
+  // ---------- mission 3: black rain ----------
+  const rain = g => { const { S, after } = g, LZ = [-97, -90], M = story(g, 'rain', {
+      brief: ['Pilot', 'Dustoff’s ten minutes out. Two heavy guns between him and Lead.'], blind: ['Pilot', 'Can’t see a thing up high. I’m staying under the cloud.'], late: ['Pilot', 'No more time. Dustoff’s coming in, gun or no gun!'],
+      in: ['Dustoff', 'Dustoff inbound. I see your smoke. Going in.', 3.8], down: ['Dustoff', 'We’re down! Keep them off me!', 3.4], close: ['Pilot', 'They’re all over him! Clear that landing zone!'], half: ['Dustoff', 'One aboard! Going back for the other!', 3.6], up: ['Dustoff', 'Two aboard. We’re coming up!', 3.4],
+      out: ['Pilot', 'Stay on his wing. Anything that shoots at him, you kill.'], safe: ['Dustoff', 'We’re clear. They’re both going to make it.', 4], third: ['Pilot', 'Both? There were three of them.', 3.4], gone: ['Dustoff', 'Lead led them off so we could land. He’s still down there.', 4.6], end: ['Pilot', 'Then we’re not done.', 3.4] },
+      { note: 'Lost in the rain, covering the medevac.', soft: .48, marks: [[...LZ, 15, 'Landing zone']], way: 'Escort out' }), { f } = M, out = bank(-88, 172); let hold, told = {};
+    M.track = out; f.alt = 24; f.sp = 12.5; M.place(-10, 135, 62); const ship = M.ship = slick(g), once = n => !told[n] && (told[n] = true);
+    const hunt = M.gunHunt('Kill the heavy guns', 'late', 5), go = hunt.go; hunt.go = () => { go(); M.tell('brief', .8); M.tell('blind', 7.5); };
+    M.stages = [hunt,
+      { go() { f.ring(...LZ, 62); S.def.max = 6; M.goal('Clear the landing zone', 'seconds to landing'); M.n = 14; },
+        step(dt, t) { ship.smoke(LZ[0] + 12, LZ[1] + 7, dt); M.n = Math.max(0, Math.ceil(16 - t)); if (t > 6 && once('in')) { ship.come(...LZ, -60, -230); M.tell('in'); } if (ship.st === 'down') M.next(); } },
+      { go() { S.def.max = 8; S.def.rpg = .06; hold = M.hold(...LZ, 38, 'seconds to load'); M.goal('Keep them off the medevac', 'seconds to load'); M.tell('down', .2); },
+        step(dt, t) { ship.smoke(LZ[0] + 12, LZ[1] + 7, dt); const over = hold(dt, t); if (M.unit[0] === 'p' && t > 5 && once('close')) M.tell('close'); if (M.n < 20 && once('half')) M.tell('half'); if (over) { M.tell('up', 0, true); M.next(); } } },
+      { go() { f.follow(out); f.sp = 12.5; M.lead = 30; S.def.max = 7; S.def.rpg = .28; ship.with(ahead(f)); M.goal('Escort him out', 'meters to go'); M.n = f.left; M.tell('out', 4); after(8, () => g.boat(f.z + 70, -1, 3)); },
+        step() { M.n = f.left; if (f.left < 12) M.next(); } },
+      { go() { f.alt = 48; f.ring(G.river(172) + 16, 150, 62); ship.x = g.wing.position.x; ship.z = g.wing.position.z; ship.with(() => [ship.x + 40, ship.z += .35]); M.unit = 'Dustoff is clear'; M.end([['safe', .8], ['third', 5.2], ['gone', 9], ['end', 14]], 17.6); } }];
+    return M; };
+
+  // ---------- mission 4: flare ship ----------
+  const night = g => { const { S, after } = g, SPOT = [[-97, -88], [-112, 26], [-72, 48]], BANK = [-6, 22], M = story(g, 'night', {
+      brief: ['Pilot', 'Lead’s out there with a strobe light. Find it before they do.'], how: ['Pilot', 'Little white flash, down in the dark. Put your sight on it.'], see1: ['Lead', 'I see you, I see you! They’re right behind me. Moving!', 4], see2: ['Lead', 'Still here. Don’t lose me!', 3.4], see3: ['Lead', 'That’s me. I can’t run much further.', 3.6], there: ['Pilot', 'There! I’ve got his strobe. Look where I marked!'],
+      walk: ['Pilot', 'Lead, head for the river. We’ll walk you in.'], stuck: ['Lead', 'I’m pinned! They’re right on top of me!', 3.4], go: ['Pilot', 'He’s moving. Keep them off him!', 3.6], bank: ['Lead', 'I’m at the river. I can hear the bridge.', 3.8],
+      gun: ['Pilot', 'Heavy gun! We can’t land with that thing up!'], late: ['Pilot', 'I can’t stay on him. We’re running on fumes!'], boats: ['Pilot', 'Boats, both ways! They’re closing in on him!'], fuel: ['Pilot', 'Lead, we’re out of gas. I can’t get to you tonight.', 4.2], ok: ['Lead', 'I found a hole under the bridge road. I can hold till daylight.', 4.6], end: ['Pilot', 'Daylight. We’re bringing everybody.', 3.8] },
+      { note: 'Lost in the dark, looking for Lead.', soft: .6, marks: [[-94, -5, 58, 'Lead is in here'], [...BANK, 12, 'The river']], way: 'Search track' }), { f } = M, L = { x: 0, z: 0, n: 0 }; let i = 0, ts = 0, on = 0, told = {}; const once = n => !told[n] && (told[n] = true);
+    M.track = walk([[-60, -140], [-140, -70], [-150, 40], [-85, 100], [-20, 30]]); f.sp = 12.5; M.place(-84, -84, 62);
+    // the strobe: a hard white wink, seen from anywhere
+    const wink = dt => { L.n -= dt; if (L.n > 0) return; L.n = 1.05; const p = { x: L.x, y: Math.max(0, G.h(L.x, L.z)) + 1.7, z: L.z }; for (const d of [0, .12]) G.emit({ kind: 2, delay: d, p, s0: 3.4, s1: 1.2, life: .1, c0: '#e8f2ff', add: 1, hdr: 13, spin: 0 }); G.foeLight(p); };
+    const mark = { type: 'lead' }, spot = () => [{ o: mark, p: { x: L.x, y: G.h(L.x, L.z), z: L.z }, h: 1.7, look: true, hide: ts < 13 }], set = () => { [L.x, L.z] = SPOT[i]; const a = rand(6.28); f.ring(L.x + Math.cos(a) * 18, L.z + Math.sin(a) * 18, 62); ts = on = 0; };
+    const walkTo = () => Math.hypot(BANK[0] - L.x, BANK[1] - L.z);
+    const hunt = M.gunHunt('Kill the heavy gun', 'late', 7), go = hunt.go, st = hunt.step; hunt.go = () => { go(); M.tell('gun', .5); }; hunt.step = (dt, t) => { wink(dt); st(dt, t); };
+    M.stages = [
+      { go() { S.def.max = 5; S.def.rpg = .05; set(); M.aim = spot; M.goal('Find Lead’s strobe light', 'sightings to go'); M.n = 3; M.tell('brief', .8); M.tell('how', 6.5); },
+        step(dt) { ts += dt; wink(dt); if (ts > 13 && !told['there' + i]) { told['there' + i] = true; M.tell('there'); } on = ts > 2 && g.off({ x: L.x, y: G.h(L.x, L.z) + 1.7, z: L.z }) < .07 ? on + dt : Math.max(0, on - dt); if (on > .9 || ts > 45) { i++; S.score += 500; M.n = 3 - i; M.unit = M.n === 1 ? 'sighting to go' : 'sightings to go'; M.tell('see' + i, .2, true); if (i > 2) M.next(); else { set(); S.def.max++; } } } },
+      { go() { S.def.max = 8; M.aim = () => [{ o: mark, p: { x: L.x, y: G.h(L.x, L.z), z: L.z }, h: 1.7, look: true, friend: true }]; M.goal('Cover Lead to the river', 'meters to the river'); M.tell('walk', 4.4); after(9, () => { if (!told.go) { told.go = true; M.tell('go'); } }); on = 0; },
+        step(dt, t) { wink(dt); on = M.near(L.x, L.z, 17) > 2 && t < 95 ? .6 : on - dt; const d = walkTo(); if (on > 0) { if (t > 6 && once('stuck')) M.tell('stuck'); } else if (t > 4) { const s = Math.min(d, 2.1 * dt); L.x += (BANK[0] - L.x) / d * s; L.z += (BANK[1] - L.z) / d * s; } f.ring(L.x, L.z, 61); M.n = Math.ceil(d); M.unit = on > 0 ? 'pinned down, clear them off' : 'meters to the river'; if (d < 2) { M.tell('bank', 0, true); after(4.4, () => { }); M.next(); } } },
+      hunt,
+      { go() { S.def.max = 7; f.ring(...BANK, 62); for (const [z, d] of [[-62, 1], [96, -1], [-96, 1]]) g.boat(z, d, 3.6); M.aim = () => g.boats().filter(b => b.alive && !b.gone).map(b => ({ o: b, p: b.p, h: .7, k: 9 })); M.goal('Sink the patrol boats', 'patrol boats left'); M.n = 3; M.tell('boats', .5); },
+        step(dt, t) { wink(dt); const A = g.boats().filter(b => b.alive && !b.gone); M.n = A.length; M.unit = A.length === 1 ? 'patrol boat left' : 'patrol boats left'; for (const b of A) if (Math.abs(b.p.z - BANK[1]) < 9) b.sp = 0; /* they stop where he went to ground */ if (!A.length && t > 2 || t > 75) M.next(); } },
+      { go() { f.alt = 50; M.unit = 'out of fuel'; M.end([['fuel', 1], ['ok', 5.8], ['end', 11]], 15); }, step: wink }];
+    return M; };
+
+  // ---------- mission 5: red dawn ----------
+  const dawn = g => { const { S, after } = g, LZ = [-40, 28], way = homeward(), M = story(g, 'dawn', {
+      brief: ['Pilot', 'Lead’s dug in by the bridge, and half their army is coming to get him.'], first: ['Pilot', 'Heavy guns first. Then we shut the door.'], late: ['Pilot', 'Leave it! Lead’s out of time!'],
+      bridge: ['Pilot', 'They’re pouring over that bridge. Drop it!'], bags: ['Pilot', 'Grenades or napalm, I don’t care. Put it in the water!'], fell: ['Lead', 'Ha! There goes their bridge!', 3.4],
+      in: ['Dustoff', 'Dustoff inbound. Tell Lead to get his boots on.', 3.8], run: ['Lead', 'I see him! I’m coming out!', 3.2], close: ['Dustoff', 'I’m taking hits! Get them off me!', 3.4], wait: ['Pilot', 'Hold them, gunner. Just a little longer!'], got: ['Dustoff', 'I’ve got him! I’ve got Lead! Go, go, go!', 3.8],
+      out: ['Pilot', 'Everything they’ve got left is on that river. Hang on!'], last: ['Pilot', 'Last bend! Keep that gun talking!'], clear: ['Pilot', 'That’s the ridge. We’re clear.', 3.6], lead1: ['Lead', 'Took you long enough.', 3.2], lead2: ['Pilot', 'Traffic was bad.', 3], lead3: ['Lead', 'Tell your gunner he’s buying nothing tonight. Ever.', 4.2], end: ['Pilot', 'You hear that, gunner? Let’s go home.', 4] },
+      { note: 'Lost at the bridge, with Lead almost home.', soft: .32, marks: [[...LZ, 15, 'Lead is here'], [23, 4, 17, 'Drop the bridge']], way: 'Way home' }), { f } = M; let hold, told = {}, nap = 0;
+    M.track = way; f.sp = 13; M.place(-20, 176, 62); const ship = M.ship = slick(g), once = n => !told[n] && (told[n] = true), jet = dt => { nap -= dt; if (S.nap < 1 && nap < 0) { nap = 24; S.nap = 1; g.say('nap'); } };
+    const hunt = M.gunHunt('Kill the heavy guns', 'late', 6), go = hunt.go; hunt.go = () => { go(); M.tell('brief', .8); M.tell('first', 7); };
+    const spans = G.bridgeSpans().map(b => ({ type: 'aa', b })), up = () => spans.filter(s => !s.b.down), NEED = 7;
+    M.stages = [hunt,
+      { go() { f.ring(23, 4, 62); S.nap = 1; S.def.max = 9; S.def.rpg = .1; M.goal('Drop the bridge', 'spans to drop'); M.aim = () => up().filter((_, i) => i % 2 === 0).map(s => ({ o: s, p: { x: s.b.px, y: s.b.y, z: s.b.pz }, h: .3, k: 12 })); M.tell('bridge', .6); M.tell('bags', 9); },
+        step(dt, t) { const n = spans.length - up().length; M.n = Math.max(0, NEED - n); M.unit = M.n === 1 ? 'span to drop' : 'spans to drop'; if (!M.n || t > 80) { M.tell('fell', .8, true); M.next(); } } },
+      { go() { f.ring(...LZ, 62); S.def.max = 7; M.goal('Clear the way for Dustoff', 'seconds to landing'); },
+        step(dt, t) { ship.smoke(LZ[0] + 12, LZ[1] + 7, dt); M.n = Math.max(0, Math.ceil(16 - t)); if (t > 6 && once('in')) { ship.come(...LZ, -190, 60); M.tell('in'); } if (ship.st === 'down') M.next(); } },
+      { go() { S.nap = 1; nap = 20; S.def.max = 10; S.def.rpg = .12; hold = M.hold(...LZ, 42, 'seconds to load'); M.goal('Hold them off while Lead gets aboard', 'seconds to load'); M.tell('run', .4); after(1.5, () => { if (S.nap >= 1) g.say('nap'); }); },
+        step(dt, t) { jet(dt); ship.smoke(LZ[0] + 12, LZ[1] + 7, dt); const over = hold(dt, t); if (M.unit[0] === 'p' && t > 6 && once('close')) M.tell('close'); if (M.n < 18 && once('wait')) M.tell('wait'); if (over) { M.tell('got', 0, true); M.next(); } } },
+      { go() { f.follow(way); f.sp = 13.5; M.lead = 30; S.def.max = 9; S.def.rpg = .25; ship.with(ahead(f)); M.goal('Run the river home', 'meters to the ridge'); M.n = f.left; M.tell('out', 4.4); after(9, () => g.boat(f.z + 60, -1, 3)); },
+        step(dt) { jet(dt); M.n = f.left; if (f.i > way.length * .5 && once('boat')) g.boat(f.z - 66, 1, 4); if (f.left < 170 && once('last')) M.tell('last'); if (f.left < 14) M.next(); } },
+      { go() { S.smoke = false; M.unit = 'everybody is out'; f.alt = 64; f.sp = 14; f.ring(-62, -150, 100); ship.with(() => { const a = Math.atan2(f.z + 150, f.x + 62) - .32; return [-62 + Math.cos(a) * 66, -150 + Math.sin(a) * 66]; }); M.end([['clear', .8], ['lead1', 5], ['lead2', 8.6], ['lead3', 12], ['end', 16.8]], 22); } }];
+    return M; };
+
+  G.missions = { out, river, rain, night, dawn };
 }

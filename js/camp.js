@@ -192,6 +192,7 @@
   G.mendCamps = () => { events.length = queue.length = tips.length = 0; alive.clear(); for (const { b } of drift) { b.g.removeFromParent(); for (const o of b.g.children) o.geometry.dispose(); } drift.length = 0; for (const b of built) { if (b.bits) { const att = b.g.children[0].geometry.attributes; att.position.array.set(b.P0, b.from * 3); att.normal.data.array.set(b.N0, b.from * 4); att.aX.array.set(b.X0, b.from * 4); send(b, true, true); b.bits = b.P0 = b.N0 = b.X0 = null; } b.hp = b.full; b.down = false; b.fire = 0; b.char = 0; b.hot = b.smoke = 0; b.was = false; b.flames.length = 0; } };
   // run one collapse behind the title, so the first one in play does not stutter
   G.warmCamps = () => { const b = built.find(b => b.k === 'hut'); if (!b) return; G.campBlast({ x: b.px, y: b.y + 1, z: b.pz }, 9.5); for (let i = 0; i < 30; i++) G.updateCamps(.05); G.mendCamps(); };
+  G.bridgeSpans = () => built.filter(b => b.k.startsWith('span'));
   G.campState = () => built.map(b => ({ k: b.k, x: +b.px.toFixed(1), z: +b.pz.toFixed(1), hp: Math.round(b.hp), down: b.down, fire: +b.fire.toFixed(1), live: b.live ? b.live.length : 0 }));
 
   // ---------- every frame ----------
